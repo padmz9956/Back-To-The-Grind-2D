@@ -378,7 +378,15 @@ func _render() -> void:
 					_build_notices()
 	var first: Button = _first_button(_list)
 	if first != null:
-		first.grab_focus.call_deferred()
+		_focus_if_ready.call_deferred(first)
+
+## Focus is asked for at the end of the frame, so the row has to be checked then:
+## a second page built in the same frame frees the row this one asked for, and a
+## quit frees the whole phone. Godot refuses focus to a node that is out of the
+## tree, and prints an error for it.
+func _focus_if_ready(button: Button) -> void:
+	if is_instance_valid(button) and button.is_inside_tree() and button.visible:
+		button.grab_focus()
 
 func _build_home() -> void:
 	var greet := Label.new()

@@ -43,9 +43,9 @@ const PORTRAIT := preload("res://assets/sprites/shop_owner_portrait.png")
 ## a save that outlives an item simply loses that row.
 ##
 ## WHAT THE COUNTER SELLS: things to eat, drink and stay dry, the briefcase that
-## grows the bag, and the two spare suits, so every outfit has a shop path. Seven
-## rows show at once and the rest scroll, so the eighth is one press away rather
-## than lost. The bag tests' items (the stapler and the rest) keep their files
+## grows the bag, and the two spare suits, so every outfit has a shop path. The
+## counter shows eight rows at once, which is this whole list, so no item is sold
+## out of sight. The bag tests' items (the stapler and the rest) keep their files
 ## and are not for sale.
 ##
 ## THE TUPPERWARE IS THE CHEAP FOOD: 55 food points for $2.00, against 25 for the
