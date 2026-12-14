@@ -81,7 +81,7 @@ const APPS: Array[Dictionary] = [
 ## casino's record. Open the same text twice in one run and it can say something
 ## new, because the bill was paid or a spin paid out in between.
 const THREADS: Array[Dictionary] = [
-	{"id": &"thread:mom", "who": "MOM", "kind": &"bill"},
+	{"id": &"thread:mom", "who": "THE BILL COMPANY", "kind": &"bill"},
 	{"id": &"thread:hollis", "who": "HOLLIS (WORK)", "kind": &"shift"},
 	{"id": &"thread:casino", "who": "THE 777", "kind": &"casino"},
 ]
@@ -492,6 +492,10 @@ func _build_bank() -> void:
 func _build_bills() -> void:
 	_add_card("THE BILL", RUN.bill_line())
 	_add_hint(String(Bills.due_text()).to_upper())
+	# Where the extra money came from, when there is any.
+	var charges: String = String(Bills.charges_text())
+	if charges != "":
+		_add_hint(charges)
 	_add_card("BALANCE", Wallet.money_text())
 	_add_row("PAY THE BILL", "PAY EVERYTHING THAT IS OWED", &"bills:pay")
 	if not _pay_note.is_empty():
@@ -843,33 +847,39 @@ func _thread_last(thread: Dictionary) -> String:
 			return _shift_preview()
 	return _casino_preview()
 
-## The rent: what is owed now, and how many weeks of it are late.
+## The bill: what is owed now, and how many Sundays in a row were missed.
 func _bill_preview() -> String:
 	var owed: int = int(Bills.owed_cents())
 	if owed <= 0:
-		return "The rent is paid. Thank you."
+		return "The bill is paid. Thank you."
 	var weeks: int = int(Bills.late_weeks())
+	if bool(Bills.is_foreclosed()):
+		return "The bill is %s. Your home is sealed." % Wallet.format(owed)
 	if weeks > 0:
-		return "The rent is %s and %s late." % [Wallet.format(owed), RUN.count(weeks, "week")]
+		return "The bill is %s and %s late." % [Wallet.format(owed), RUN.count(weeks, "week")]
 	# Not "it was due": on the first afternoon the next Sunday is still six days
 	# away, and a preview that says it is late would read as a bug.
-	return "The rent is %s. Due Sunday noon." % Wallet.format(owed)
+	return "The bill is %s. Due Sunday noon." % Wallet.format(owed)
 
 func _bill_lines() -> Array[Dictionary]:
 	var owed: int = int(Bills.owed_cents())
 	if owed <= 0:
 		return [
-			{"mine": false, "text": "You paid the rent. I saw it go out."},
-			{"mine": false, "text": "Thank you, sweetheart. The lights stay on."},
+			{"mine": false, "text": "The bill is paid. The account is clear."},
+			{"mine": false, "text": "The next one is due Sunday noon."},
 		]
 	var days: int = int(Bills.minutes_left()) / (24 * 60)
 	var lines: Array[Dictionary] = [
-		{"mine": false, "text": "Theodore. The rent is %s." % Wallet.format(owed)},
-		{"mine": false, "text": "Sunday noon, %s from now." % RUN.count(days, "day")},
+		{"mine": false, "text": "THEODORE. THE BILL IS %s." % Wallet.format(owed)},
+		{"mine": false, "text": "SUNDAY NOON, %s FROM NOW." % String(RUN.count(days, "day")).to_upper()},
 	]
 	var weeks: int = int(Bills.late_weeks())
 	if weeks > 0:
-		lines.append({"mine": false, "text": "%s unpaid. It grows every Sunday." % RUN.count(weeks, "week")})
+		lines.append({"mine": false, "text": "%s UNPAID. %s LATE FEES AND %s INTEREST ON THE ACCOUNT." % [
+				String(RUN.count(weeks, "week")).to_upper(),
+				Wallet.format(Bills.late_fees_cents()), Wallet.format(Bills.interest_cents())]})
+	if bool(Bills.is_foreclosed()):
+		lines.append({"mine": false, "text": "YOUR HOME IS SEALED. PAY IN FULL TO OPEN THE DOOR."})
 	lines.append({"mine": true, "text": "I get paid when I work. So I'll work."})
 	return lines
 

@@ -67,6 +67,10 @@ var npcs: Array[CharacterBody2D] = []
 # Battle to start once the current conversation finishes
 var queued_battle: Dictionary = {}
 
+# True once the sealed door has been announced, so standing on the step does not
+# restart the banner every frame. Cleared when he steps off the doorstep.
+var _sealed_notice: bool = false
+
 # The enemy the standoff menu belongs to, while it is open. Empty when nobody is
 # being talked to, which is also how a choice that arrives late is ignored.
 var _talking: CharacterBody2D = null
@@ -161,6 +165,11 @@ func _process(_delta):
 	# stops short of the pavement, so walking past a shop does not take him in.
 	# It comes before the interact check: a hero who starts talking on the step
 	# would otherwise be taken inside with the conversation still open.
+	#
+	# The seal notice is armed while he is off his own step, so walking into a
+	# sealed door says it once and walking away resets it.
+	if not _map_rect_to_world(THEODORE_DOORSTEP).has_point(player.global_position):
+		_sealed_notice = false
 	if _map_rect_to_world(MART_DOORSTEP).has_point(player.global_position):
 		_enter_mart()
 		return
@@ -456,6 +465,14 @@ func _enter_mart() -> void:
 # (TOWN_DOORSTEP in the house's own script) sits below it.
 const THEODORE_DOORSTEP := Rect2(779, 594, 26, 14)
 
+## FOUR SUNDAYS UNPAID SEAL THE DOOR. The lock is asked of Bills here, so the
+## house needs no scene change of its own, and a payment opens the door again
+## on the next step: the seal is a number in the account, not a broken scene.
 func _enter_theodore_house() -> void:
+	if Bills.is_foreclosed():
+		if not _sealed_notice:
+			_sealed_notice = true
+			show_area_name("SEALED BY THE BILL COMPANY")
+		return
 	set_process(false)
 	get_tree().change_scene_to_file("res://scenes/theodore_house.tscn")

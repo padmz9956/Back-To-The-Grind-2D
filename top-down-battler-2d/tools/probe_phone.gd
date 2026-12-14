@@ -98,17 +98,17 @@ func _check_mail() -> void:
 	_ok("a mail opens as a page", _phone._detail.get("kind", &"") == &"page")
 	var body: String = String(_phone._detail.get("body", ""))
 	_ok("the mail keeps its subject", body.contains(String(RUN.LETTERS[1]["subject"])))
-	_ok("the power mail quotes the real bill", body.contains(
+	_ok("the bill company's mail quotes the real bill", body.contains(
 			"%s   %s" % [Bills.bill_text(), String(Bills.due_text())]))
 	_phone._back()
 	_phone._back()
 
-## The texts are built from the run, not written into the phone: the rent that is
+## The texts are built from the run, not written into the phone: the bill that is
 ## owed, the desk's own hours and the casino's empty record on a new run.
 func _check_live_texts() -> void:
 	var owed: int = int(Bills.owed_cents())
 	_ok("a bill is owed for the text", owed > 0)
-	_ok("Mom's text names the real rent",
+	_ok("the bill company's text names the real bill",
 			_phone._thread_last(_phone.THREADS[0]).contains(Wallet.format(owed)))
 	var desk: String = "open until" if STAMP.is_open(
 			int(GameClock.hour), int(GameClock.minute), int(GameClock.weekday)) else "shut until"
@@ -130,8 +130,8 @@ func _check_live_after() -> void:
 	Wallet.set_balance(int(Bills.owed_cents()) + 1000, &"probe")
 	if int(Bills.owed_cents()) > 0:
 		Bills.pay()
-	_ok("Mom's text knows the rent is paid",
-			_phone._thread_last(_phone.THREADS[0]).contains("rent is paid"))
+	_ok("the bill company's text knows the bill is paid",
+			_phone._thread_last(_phone.THREADS[0]).contains("bill is paid"))
 	Wallet.add(STAMP.PAY_PER_SHEET_CENTS, &"stamp_pay")
 	Wallet.spend(200, &"slot_bet")
 	Wallet.add(3500, &"slot_win")

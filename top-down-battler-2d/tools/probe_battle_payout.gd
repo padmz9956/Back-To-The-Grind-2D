@@ -1,0 +1,76 @@
+extends Node
+
+## Checks the loot inside a real won fight: the battle scene loads with the
+## Hoodlum, the fight is won, and the money lands in the wallet through the same
+## victory path a player goes through.
+##
+## WHAT THIS DOES NOT PROVE: the two lines are drawn on the battle's message bar.
+## Headless there is no screen, so the probe reads the wallet, the statement and
+## the beaten mark, not the text on the glass.
+##
+## HOW TO RUN, like the other probes in this folder:
+##
+##     cp project.godot ../.tmp/pg.bak
+##     sed -i '/^PauseMenu=/a SysProbe="*res://tools_probe.gd"' project.godot
+##     cp tools/probe_battle_payout.gd tools_probe.gd
+##     timeout 200 ../.bin/godot --headless --path .
+##     cp ../.tmp/pg.bak project.godot && rm -f tools_probe.gd tools_probe.gd.uid
+
+const WORLD := preload("res://scripts/overworld_controller.gd")
+
+## The fight says its lines on timers: the XP line, then one line per piece of
+## loot. This is longer than all of them, so a slow machine is not a failure.
+const WAIT_LIMIT: float = 12.0
+
+var _fails: int = 0
+
+func _ready() -> void:
+	await get_tree().process_frame
+	Game.reset_run()
+	await get_tree().process_frame
+
+	Wallet.set_balance(1000, &"probe")
+	var before: int = Wallet.get_balance()
+	Game.start_battle(WORLD.HOODLUM_STATS.duplicate(true))
+	for _frame in 12:
+		await get_tree().process_frame
+
+	var fight: Node = get_tree().current_scene
+	var path: String = String(fight.scene_file_path) if fight != null else ""
+	print("PROBE battle pay: scene '%s'" % path)
+	if not path.ends_with("battle.tscn"):
+		_want("the battle scene opens", false)
+		_finish()
+		return
+	_want("the battle scene opens", true)
+
+	# Win it outright: the victory path is the one a played fight takes.
+	fight.end_battle(true)
+	var waited: float = 0.0
+	while Wallet.get_balance() == before and waited < WAIT_LIMIT:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+
+	var paid: int = Wallet.get_balance() - before
+	print("PROBE battle pay: the Hoodlum paid %d cents after %.1fs, wallet %s" % [
+		paid, waited, Wallet.money_text()])
+	_want("the win pays money", paid > 0)
+	_want("the pay is inside the Hoodlum's $5..$12", paid >= 500 and paid <= 1200)
+	var newest: Array[Dictionary] = Wallet.get_transactions(1)
+	_want("the statement records the fight",
+		newest.size() == 1 and StringName(newest[0]["reason"]) == &"battle_loot")
+	_want("the fight is marked beaten", not Game.can_fight_enemy("Hoodlum"))
+
+	_finish()
+
+func _finish() -> void:
+	print("PROBE ===== RESULT: %d failed %s =====" % [
+		_fails, "check" if _fails == 1 else "checks"])
+	get_tree().quit()
+
+func _want(label: String, ok: bool) -> void:
+	if ok:
+		print("PROBE ok: %s" % label)
+		return
+	_fails += 1
+	print("PROBE *** %s ***" % label)

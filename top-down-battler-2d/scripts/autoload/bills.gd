@@ -1,6 +1,7 @@
 extends Node
 
-## Theodore's weekly bills: $500, due every Sunday at noon.
+## Theodore's weekly bills: $500, due every Sunday at noon, sent by THE BILL
+## COMPANY.
 ##
 ## THE DEADLINE is the mechanic. One bill is open at a time, and it is due at the
 ## next Sunday 12:00 on GameClock. A new run starts on Sunday 3:00 PM, so the
@@ -14,15 +15,18 @@ extends Node
 ## menu only says what is owed. After a payment the coming Sunday is already
 ## covered; when that Sunday passes, the next week's bill opens.
 ##
-## MISSING IS NOT A GAME OVER. A deadline that arrives unpaid is carried: that
-## week's $500 stays owed and is added to the new week's $500. So a player who
-## never pays owes $500 more every Sunday. A stronger penalty (debt interest,
-## eviction) is a later decision; this one only asks for the money.
+## MISSING COSTS MONEY, THEN THE HOUSE. A Sunday that arrives unpaid adds the
+## new week's $500, a $50 late fee, and 5% interest on everything owed (rounded
+## up to the whole dollar). One miss is $578, and the bill grows faster than the
+## desk pays. Four missed Sundays seal the house: the town door says "SEALED BY
+## THE BILL COMPANY", so the bed and the computer are out of reach. The phone
+## still works, so the BILLS app is the way back in: paying in full clears the
+## seal on the same frame.
 ##
-## LATE MEANS OWED, NOT COUNTED: the "N WEEK(S) LATE" line and the red amount
-## come from late_weeks(), which is the missed money still owed. History is not
-## kept on its own: once the payment clears the carried weeks, the bill is not
-## late any more, even though it was last Sunday.
+## LATE MEANS A STREAK: late_weeks() is the count of Sundays missed in a row.
+## That count decides the words ("2 WEEKS LATE", "FINAL NOTICE"), the seal, and
+## the red amount. A payment clears it with the money that settled it, so the
+## bill is not late any more, even though it was last Sunday.
 ##
 ## ONE AMOUNT, ONE PLACE: WEEKLY_CENTS is the only number to change when the bill
 ## starts to move week to week. Everything else reads it.
@@ -46,6 +50,19 @@ const DUE_HOUR: int = 12
 const DUE_WEEKDAY: int = GameClock.Weekday.SUNDAY
 const MINUTES_PER_WEEK: int = 7 * 24 * 60
 
+## $50 on every Sunday that passes unpaid.
+const LATE_FEE_CENTS: int = 5000
+## 5% of everything owed, added with the late fee, rounded up to the dollar.
+const INTEREST_RATE: float = 0.05
+## The Sunday that puts FINAL NOTICE on the chip.
+const FINAL_NOTICE_MISSES: int = 3
+## The Sunday that seals the house.
+const FORECLOSE_AFTER_MISSES: int = 4
+
+## Where the account stands. The HUD, the pause menu, the phone and the computer
+## all read these stages, so the words cannot drift apart.
+enum Stage { ON_TIME, LATE, FINAL, SEALED }
+
 ## The minute the open bill is due, as a total minute on GameClock. 0 means the
 ## clock has not given a time yet, so the next check starts one.
 var _due_minute: int = 0
@@ -53,6 +70,12 @@ var _due_minute: int = 0
 var _carried_cents: int = 0
 ## True when the player has paid for the Sunday that is coming.
 var _paid_for_due: bool = false
+## Sundays missed in a row. This is the counted history, and a payment clears it.
+var _missed_streak: int = 0
+## Late fees and interest inside the money owed, kept apart so the bills screens
+## can say where the extra came from. A payment clears both.
+var _late_fees_cents: int = 0
+var _interest_cents: int = 0
 
 ## The HUD, built here like the money chip, so no scene adds a node.
 var hud: Node = null
@@ -79,10 +102,41 @@ func owed_cents() -> int:
 		owed += WEEKLY_CENTS
 	return owed
 
-## Weeks of missed money still owed. This is what the HUD prints as "late": a
-## paid bill leaves nothing here, so the new week starts without a red line.
+## Sundays missed in a row. This is what the HUD prints as "late": a paid bill
+## leaves nothing here, so the new week starts without a red line.
 func late_weeks() -> int:
-	return _carried_cents / WEEKLY_CENTS
+	return _missed_streak
+
+## Late fees added so far, in cents.
+func late_fees_cents() -> int:
+	return _late_fees_cents
+
+## Interest added so far, in cents.
+func interest_cents() -> int:
+	return _interest_cents
+
+## Where the account stands: on time, late, at its last warning, or sealed.
+func stage() -> int:
+	if is_foreclosed():
+		return Stage.SEALED
+	if _missed_streak >= FINAL_NOTICE_MISSES:
+		return Stage.FINAL
+	if _missed_streak > 0:
+		return Stage.LATE
+	return Stage.ON_TIME
+
+## True when the house is shut until the bill is paid. Every place that asks the
+## door, the bed or the computer reads this one function.
+func is_foreclosed() -> bool:
+	return _missed_streak >= FORECLOSE_AFTER_MISSES
+
+## The fees and the interest added so far, in words, or "" when nothing has
+## been missed. The bills screens print it under the amount, so the extra money
+## is explained instead of just appearing.
+func charges_text() -> String:
+	if _missed_streak <= 0:
+		return ""
+	return "%s LATE FEES + %s INTEREST" % [_money(_late_fees_cents), _money(_interest_cents)]
 
 ## True while missed money is owed: the one test for the red amount on the chip
 ## and on the pause menu's bill line.
@@ -103,10 +157,16 @@ func bill_text() -> String:
 	return "BILLS  " + _money(owed)
 
 func due_text() -> String:
-	# Late is asked first: missed money is owed money, so the countdown cannot win.
+	# The stage is asked first: missed money is owed money, so the countdown
+	# cannot win, and the last warning and the seal get words of their own.
 	var weeks: int = late_weeks()
-	if weeks > 0:
-		return "%d WEEK%s LATE" % [weeks, "" if weeks == 1 else "S"]
+	match stage():
+		Stage.SEALED:
+			return "HOME SEALED"
+		Stage.FINAL:
+			return "FINAL NOTICE - %d WEEKS LATE" % weeks
+		Stage.LATE:
+			return "%d WEEK%s LATE" % [weeks, "" if weeks == 1 else "S"]
 	if owed_cents() <= 0:
 		return "NEXT ONE SUN NOON"
 	return "DUE SUN NOON - " + _countdown(minutes_left())
@@ -124,6 +184,11 @@ func pay() -> bool:
 		return false
 	_carried_cents = 0
 	_paid_for_due = true
+	# The slate is clean: the streak, the fees and the interest go with the money
+	# that settled them, so the sealed house opens again on the same frame.
+	_missed_streak = 0
+	_late_fees_cents = 0
+	_interest_cents = 0
 	changed.emit()
 	return true
 
@@ -133,6 +198,9 @@ func pay() -> bool:
 func reset_bills() -> void:
 	_carried_cents = 0
 	_paid_for_due = false
+	_missed_streak = 0
+	_late_fees_cents = 0
+	_interest_cents = 0
 	_start_from_clock()
 	changed.emit()
 
@@ -144,7 +212,16 @@ func _on_minute_changed(_minute: int, _hour: int, _day: int) -> void:
 	var moved: bool = false
 	while now >= _due_minute:
 		if not _paid_for_due:
+			# The new week, then the two charges that make missing hurt: a flat
+			# late fee and interest on everything owed, so a bill left alone grows
+			# faster than the next one.
 			_carried_cents += WEEKLY_CENTS
+			_missed_streak += 1
+			_late_fees_cents += LATE_FEE_CENTS
+			_carried_cents += LATE_FEE_CENTS
+			var interest: int = _interest_for(_carried_cents)
+			_interest_cents += interest
+			_carried_cents += interest
 		# Paid or not, the Sunday that just passed is closed and the next week's
 		# bill is the one open now.
 		_paid_for_due = false
@@ -174,6 +251,15 @@ func _clock_minutes() -> int:
 	var clock: Node = get_node_or_null("/root/GameClock")
 	return int(clock.total_minutes()) if clock != null else 0
 
+## 5% of what is owed, rounded up to the whole dollar. Whole dollars because a
+## bill that grew a few cents each week would print three numbers nobody reads,
+## and the point of the charge is a number the player can see at a glance.
+func _interest_for(cents: int) -> int:
+	if cents <= 0:
+		return 0
+	var raw: int = int(ceil(float(cents) * INTEREST_RATE))
+	return int(ceil(float(raw) / 100.0)) * 100
+
 # --- Words ---------------------------------------------------------------
 
 func _money(cents: int) -> String:
@@ -199,12 +285,22 @@ func save_data() -> Dictionary:
 		"due_minute": _due_minute,
 		"carried_cents": _carried_cents,
 		"paid_for_due": _paid_for_due,
+		"missed_streak": _missed_streak,
+		"late_fees_cents": _late_fees_cents,
+		"interest_cents": _interest_cents,
 	}
 
 func load_data(data: Dictionary) -> void:
 	# JSON gives numbers back as floats, so every one is cast.
 	_carried_cents = maxi(int(data.get("carried_cents", 0)), 0)
 	_paid_for_due = bool(data.get("paid_for_due", false))
+	_late_fees_cents = maxi(int(data.get("late_fees_cents", 0)), 0)
+	_interest_cents = maxi(int(data.get("interest_cents", 0)), 0)
+	# A save from before the fees existed has no streak. It is read back from the
+	# carried money, which in that save was one week per miss, and capped so an
+	# odd block cannot seal a house it never charged for.
+	_missed_streak = clampi(int(data.get("missed_streak", _carried_cents / WEEKLY_CENTS)),
+			0, FORECLOSE_AFTER_MISSES)
 	_due_minute = int(data.get("due_minute", 0))
 	# A save written before this system existed has no block, so the minute is
 	# still 0 and the next Sunday noon is worked out from the loaded clock.

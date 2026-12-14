@@ -17,6 +17,7 @@ extends Node2D
 
 const BATTLE_UI := preload("res://scripts/battle/battle_ui.gd")
 const MOVE_REGISTRY := preload("res://scripts/battle/move_registry.gd")
+const ENEMY_LOOT := preload("res://scripts/battle/enemy_loot.gd")
 
 # There are no attack frames yet, so a hit is sold by sliding the whole sprite:
 # a lunge toward the other fighter, and a flinch away from whoever hit you.
@@ -385,6 +386,16 @@ func end_battle(victory):
 		await get_tree().create_timer(1.6).timeout
 		if not is_inside_tree():
 			return
+
+		# THE LOOT: a won fight pays a little money and now and then an item, and
+		# each line is said on its own so a bag that was full is not a mystery.
+		var loot: Dictionary = ENEMY_LOOT.roll(String(opponent_fighter.name), int(opponent_fighter.level))
+		var loot_lines: Array[String] = apply_loot(loot)
+		for line: String in loot_lines:
+			_say(line)
+			await get_tree().create_timer(1.1).timeout
+			if not is_inside_tree():
+				return
 		if not _level_text.is_empty():
 			_say(_level_text)
 			await get_tree().create_timer(1.8).timeout
@@ -396,6 +407,45 @@ func end_battle(victory):
 		await get_tree().create_timer(1.0).timeout
 		if is_inside_tree():
 			show_game_over()
+
+## Pay a won fight's loot and say what it was. The money goes into the Wallet,
+## so it lands on the statement like every other dollar, and the item goes into
+## the bag. A full bag keeps nothing: the line says the item was left behind, so
+## the player is never told a thing arrived that did not.
+##
+## STATIC ON PURPOSE: the reward is a plain function off the tree's own systems,
+## so a test can pay one roll and read the wallet without playing a whole fight.
+## The autoloads are found through the tree root, because a static function has
+## no scene of its own to look from.
+static func apply_loot(loot: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	var money: int = int(loot.get("cents", 0))
+	var wallet: Node = _root_node("Wallet")
+	if money > 0 and wallet != null:
+		wallet.add(money, &"battle_loot")
+		lines.append("Found " + String(wallet.format(money)) + ".")
+
+	var item_id := StringName(str(loot.get("item", "")))
+	if item_id == &"":
+		return lines
+	var db: Node = _root_node("ItemDB")
+	var bag: Node = _root_node("Inventory")
+	if db == null or bag == null:
+		return lines
+	var item = db.item(item_id)
+	if item == null:
+		return lines
+	if int(bag.add_item(item, 1)) > 0:
+		lines.append("No room for the %s. You left it." % item.display_name)
+	else:
+		lines.append("Picked up a %s." % item.display_name)
+	return lines
+
+static func _root_node(node_name: String) -> Node:
+	var loop: MainLoop = Engine.get_main_loop()
+	if not (loop is SceneTree):
+		return null
+	return (loop as SceneTree).root.get_node_or_null(node_name)
 
 ## Game grants the points; this line only says where they went, which is the one
 ## place a player learns the SKILLS screen exists.

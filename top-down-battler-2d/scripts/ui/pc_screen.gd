@@ -388,6 +388,11 @@ func _open_bills(icon: Button = null) -> void:
 	_add_body_label("OWED", &"AccentLabel", 11)
 	_add_body_label(RUN.bill_line(), &"PhoneTitle", 15)
 	_add_body_label(String(Bills.due_text()), &"PhoneText", 10)
+	# The fees and the interest, when there are any, so the bigger number is
+	# explained on the same page that takes the payment.
+	var charges: String = String(Bills.charges_text())
+	if charges != "":
+		_add_body_label(charges, &"PhoneText", 10)
 	_add_body_label("CASH  " + Wallet.money_text(), &"PhoneText", 10)
 
 	var pay := Button.new()

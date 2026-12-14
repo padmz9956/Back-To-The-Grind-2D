@@ -17,7 +17,7 @@ const STAMP_JOB := preload("res://scripts/economy/stamp_job.gd")
 ## the body is about, and body() is the one place that builds it.
 const LETTERS: Array[Dictionary] = [
 	{"id": &"mail:hr", "from": "PER MY LAST EMAIL, INC.", "subject": "Desk 4, nine to five", "kind": &"shift"},
-	{"id": &"mail:power", "from": "CITY POWER", "subject": "Your bill", "kind": &"bill"},
+	{"id": &"mail:power", "from": "THE BILL COMPANY", "subject": "Your account", "kind": &"bill"},
 	{"id": &"mail:feed", "from": "GRINDFEED", "subject": "Your day, in numbers", "kind": &"money"},
 ]
 
@@ -48,10 +48,29 @@ static func _shift_mail() -> String:
 	lines.append_array(["", "Human Resources"])
 	return "\n".join(lines)
 
+## The bill, from the company that sends it. The words follow the stage, so the
+## letter in the mail is always the one the account has earned: a reminder, a
+## warning, a final notice, or the letter that says the door is shut. Every
+## number is read from Bills, so the letter cannot promise a total the phone
+## does not charge.
 static func _bill_mail() -> String:
-	var lines: PackedStringArray = ["This is a reminder.", ""]
+	var lines := PackedStringArray(["Theodore,", ""])
+	match int(Bills.stage()):
+		Bills.Stage.SEALED:
+			lines.append("Your home is sealed. Pay the account in full from the BILLS app and the door opens again.")
+		Bills.Stage.FINAL:
+			lines.append("FINAL NOTICE. Pay in full by Sunday noon or your home will be sealed.")
+		Bills.Stage.LATE:
+			lines.append("You did not pay. A late fee and interest are on your account, and they add up every Sunday.")
+		_:
+			var days: int = int(Bills.minutes_left()) / (24 * 60)
+			if days <= 3:
+				lines.append("Payment is due Sunday noon. Do not be late.")
+			else:
+				lines.append("This is a reminder. The bill is the same every week.")
+	lines.append("")
 	lines.append_array(bill_status())
-	lines.append_array(["", "CITY POWER"])
+	lines.append_array(["", "THE BILL COMPANY"])
 	return "\n".join(lines)
 
 static func _money_mail() -> String:
@@ -76,13 +95,24 @@ static func bill_line() -> String:
 	return Wallet.format(owed) + "   " + Bills.due_text()
 
 ## What is owed and when, in the words the bill letter and city hall both print.
+## The fees and the interest are named when there are any, so a bigger total is
+## never a mystery, and the rule is spelled out while the account is clean.
 static func bill_status() -> PackedStringArray:
 	if int(Bills.owed_cents()) <= 0:
 		return PackedStringArray(["Nothing is owed. The next one is due Sunday noon."])
-	return PackedStringArray([
+	var out := PackedStringArray([
 		"%s   %s" % [Bills.bill_text(), Bills.due_text()],
-		"Unpaid weeks add up. Pay from the BANK app and the lights stay on.",
 	])
+	var charges: String = String(Bills.charges_text())
+	if charges != "":
+		out.append(charges)
+	if bool(Bills.is_foreclosed()):
+		out.append("The house is sealed until this is paid in full.")
+	else:
+		out.append("A missed Sunday adds %s and %d%% interest. %d missed Sundays seal the house." % [
+			Wallet.format(Bills.LATE_FEE_CENTS), int(round(Bills.INTEREST_RATE * 100.0)),
+			Bills.FORECLOSE_AFTER_MISSES])
+	return out
 
 ## Money in and out today, straight from the statement.
 static func day_totals() -> Dictionary:

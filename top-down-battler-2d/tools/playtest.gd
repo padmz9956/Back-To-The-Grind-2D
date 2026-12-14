@@ -1053,13 +1053,17 @@ func _test_bills() -> void:
 			or GameClock.minute != 0:
 		_fails += 1
 		print("PROBE bills *** the deadline is not Sunday noon ***")
-	if Bills.late_weeks() != 1 or int(Bills.owed_cents()) != 2 * Bills.WEEKLY_CENTS \
+	# A missed Sunday carries that week, adds a $50 late fee and 5% interest on
+	# the lot ($28), and opens the next week: $500 + $50 + $28 + $500 = $1,078.
+	if Bills.late_weeks() != 1 or int(Bills.owed_cents()) != 107800 \
+			or int(Bills.late_fees_cents()) != Bills.LATE_FEE_CENTS \
+			or int(Bills.interest_cents()) != 2800 \
 			or Bills.minutes_left() != Bills.MINUTES_PER_WEEK:
 		_fails += 1
-		print("PROBE bills *** a missed week did not carry ***")
+		print("PROBE bills *** a missed week did not carry with its fee and interest ***")
 
-	# Pay both weeks: the wallet loses exactly what was owed.
-	Wallet.add(2 * Bills.WEEKLY_CENTS, &"probe")
+	# Pay what is owed, plus a little spare: the wallet loses exactly the bill.
+	Wallet.add(int(Bills.owed_cents()) + Bills.WEEKLY_CENTS, &"probe")
 	var before: int = Wallet.get_balance()
 	var amount: int = int(Bills.owed_cents())
 	var paid: bool = Bills.pay()
@@ -1070,8 +1074,10 @@ func _test_bills() -> void:
 			or int(Bills.owed_cents()) != 0:
 		_fails += 1
 		print("PROBE bills *** the payment did not settle the bill ***")
-	# A paid bill is not late, even though last Sunday was missed.
-	if Bills.late_weeks() != 0 or Bills.due_text().contains("LATE"):
+	# A paid bill is not late, even though last Sunday was missed, and the fees
+	# and the interest went with the money that settled them.
+	if Bills.late_weeks() != 0 or Bills.due_text().contains("LATE") \
+			or Bills.is_foreclosed() or not String(Bills.charges_text()).is_empty():
 		_fails += 1
 		print("PROBE bills *** still called late after paying ***")
 	if Bills.pay():
@@ -1177,13 +1183,18 @@ func _test_bills_save() -> void:
 		var carried: int = int(block.get("carried_cents", -1))
 		var due: int = int(block.get("due_minute", -1))
 		var paid: bool = bool(block.get("paid_for_due", true))
-		var held: bool = carried == Bills.WEEKLY_CENTS and due == deadline and not paid
+		# The missed week, its $50 fee and its $28 of interest: $578 stands owed
+		# while the new week's $500 is the bill that is open now.
+		var want_carried: int = 57800
+		var held: bool = carried == want_carried and due == deadline and not paid \
+				and int(block.get("missed_streak", -1)) == 1 \
+				and int(block.get("late_fees_cents", -1)) == Bills.LATE_FEE_CENTS
 		print("PROBE bills save: the file holds %s owed from last Sunday, due minute %d, paid %s" % [
 			Wallet.format(carried), due, str(paid)])
 		if not held:
 			_fails += 1
 			print("PROBE bills save *** the file holds %s / %d / %s, want %s / %d / false ***" % [
-				Wallet.format(carried), due, str(paid), Wallet.format(Bills.WEEKLY_CENTS), deadline])
+				Wallet.format(carried), due, str(paid), Wallet.format(want_carried), deadline])
 
 	# The live bill moves on, so a load that restores nothing cannot pass: a day
 	# later the next noon is nearer and no money is carried.
