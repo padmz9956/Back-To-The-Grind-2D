@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/items/item_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_1"]
+script = ExtResource("2_effect")
+kind = 0
+amount = 0
+message = "You have upgraded your carrying capacity. Your back disagrees."
+
+[resource]
+script = ExtResource("1_item")
+id = &"bigger_briefcase"
+display_name = "Corporate Briefcase (Plus)"
+description = "A bigger briefcase for a bigger you. Fits more. Holds the same."
+tint = Color(0.360784, 0.290196, 0.239216, 1)
+glyph = "+"
+grid_size = Vector2i(2, 2)
+max_stack = 1
+category = 2
+value = 15000
+usable = true
+effect = SubResource("Effect_1")
+custom_data = {"expand": [2, 1]}

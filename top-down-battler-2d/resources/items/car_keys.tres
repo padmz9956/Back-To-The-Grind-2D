@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"car_keys"
+display_name = "Midlife Crisis Sports Car Keys"
+description = "For a car you cannot insure. A decision made on a Tuesday."
+tint = Color(0.788235, 0.231373, 0.231373, 1)
+glyph = "K"
+grid_size = Vector2i(1, 1)
+max_stack = 1
+category = 1
+value = 4500000
+usable = false
+key_item = true

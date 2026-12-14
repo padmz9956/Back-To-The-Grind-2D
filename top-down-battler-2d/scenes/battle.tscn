@@ -1,0 +1,392 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_controller.gd" id="1_battle"]
+[ext_resource type="Texture2D" path="res://assets/battle/battle_background.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/battle/hero_back.png" id="3_hero"]
+[ext_resource type="Texture2D" path="res://assets/battle/fighter_shadow.png" id="5_shadow"]
+[ext_resource type="Script" path="res://scripts/ui/time_block.gd" id="6_timeblock"]
+
+[sub_resource type="StyleBoxFlat" id="SB_panel"]
+bg_color = Color(0.957, 0.937, 0.855, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.145, 0.141, 0.125, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="SB_message"]
+bg_color = Color(0.071, 0.176, 0.231, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.82, 0.643, 0.22, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="SB_track"]
+bg_color = Color(0.145, 0.141, 0.125, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.32, 0.26, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="SB_hp_player"]
+bg_color = Color(0.36, 0.87, 0.47, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="SB_hp_opponent"]
+bg_color = Color(0.96, 0.72, 0.24, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="SB_exp_fill"]
+bg_color = Color(0.4, 0.71, 0.95, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="SB_focus"]
+bg_color = Color(0.99, 0.9, 0.55, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.145, 0.141, 0.125, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="BattleScene" type="Node2D"]
+script = ExtResource("1_battle")
+
+[node name="Background" type="Sprite2D" parent="."]
+texture = ExtResource("2_bg")
+centered = false
+
+[node name="Fighters" type="Node2D" parent="."]
+
+[node name="OpponentShadow" type="Sprite2D" parent="Fighters"]
+position = Vector2(505, 250)
+texture = ExtResource("5_shadow")
+
+[node name="Opponent" type="Sprite2D" parent="Fighters"]
+position = Vector2(505, 245)
+
+[node name="PlayerShadow" type="Sprite2D" parent="Fighters"]
+position = Vector2(185, 358)
+scale = Vector2(0.85, 0.85)
+texture = ExtResource("5_shadow")
+
+[node name="Player" type="Sprite2D" parent="Fighters"]
+position = Vector2(185, 352)
+texture = ExtResource("3_hero")
+
+[node name="UI" type="Control" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="OpponentPanel" type="Panel" parent="UI"]
+offset_left = 30.0
+offset_top = 38.0
+offset_right = 282.0
+offset_bottom = 98.0
+theme_override_styles/panel = SubResource("SB_panel")
+
+[node name="OpponentName" type="Label" parent="UI/OpponentPanel"]
+offset_left = 18.0
+offset_top = 1.0
+offset_right = 210.0
+offset_bottom = 29.0
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 20
+text = ""
+
+[node name="OpponentLevel" type="Label" parent="UI/OpponentPanel"]
+offset_left = 140.0
+offset_top = 3.0
+offset_right = 234.0
+offset_bottom = 29.0
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 18
+text = ""
+horizontal_alignment = 2
+
+[node name="HPLabel" type="Label" parent="UI/OpponentPanel"]
+offset_left = 18.0
+offset_top = 31.0
+offset_right = 56.0
+offset_bottom = 51.0
+theme_override_colors/font_color = Color(0.5, 0.36, 0.05, 1)
+theme_override_font_sizes/font_size = 14
+text = "HP"
+
+[node name="OpponentHP" type="ProgressBar" parent="UI/OpponentPanel"]
+offset_left = 58.0
+offset_top = 33.0
+offset_right = 234.0
+offset_bottom = 47.0
+theme_override_styles/background = SubResource("SB_track")
+theme_override_styles/fill = SubResource("SB_hp_opponent")
+value = 100.0
+show_percentage = false
+
+[node name="PlayerPanel" type="Panel" parent="UI"]
+offset_left = 348.0
+offset_top = 286.0
+offset_right = 630.0
+offset_bottom = 366.0
+theme_override_styles/panel = SubResource("SB_panel")
+
+[node name="PlayerName" type="Label" parent="UI/PlayerPanel"]
+offset_left = 18.0
+offset_top = -1.0
+offset_right = 210.0
+offset_bottom = 27.0
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 20
+text = ""
+
+[node name="PlayerLevel" type="Label" parent="UI/PlayerPanel"]
+offset_left = 140.0
+offset_top = 1.0
+offset_right = 234.0
+offset_bottom = 27.0
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 18
+text = ""
+horizontal_alignment = 2
+
+[node name="HPLabel" type="Label" parent="UI/PlayerPanel"]
+offset_left = 18.0
+offset_top = 30.0
+offset_right = 56.0
+offset_bottom = 50.0
+theme_override_colors/font_color = Color(0.5, 0.36, 0.05, 1)
+theme_override_font_sizes/font_size = 14
+text = "HP"
+
+[node name="PlayerHP" type="ProgressBar" parent="UI/PlayerPanel"]
+offset_left = 58.0
+offset_top = 32.0
+offset_right = 234.0
+offset_bottom = 46.0
+theme_override_styles/background = SubResource("SB_track")
+theme_override_styles/fill = SubResource("SB_hp_player")
+value = 100.0
+show_percentage = false
+
+[node name="PlayerHPText" type="Label" parent="UI/PlayerPanel"]
+offset_left = 118.0
+offset_top = 47.0
+offset_right = 234.0
+offset_bottom = 67.0
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 17
+text = ""
+horizontal_alignment = 2
+
+[node name="ExpLabel" type="Label" parent="UI/PlayerPanel"]
+offset_left = 18.0
+offset_top = 62.0
+offset_right = 52.0
+offset_bottom = 76.0
+theme_override_colors/font_color = Color(0.5, 0.36, 0.05, 1)
+theme_override_font_sizes/font_size = 10
+text = "EXP"
+
+[node name="ExpBar" type="ProgressBar" parent="UI/PlayerPanel"]
+offset_left = 46.0
+offset_top = 65.0
+offset_right = 272.0
+offset_bottom = 73.0
+theme_override_styles/background = SubResource("SB_track")
+theme_override_styles/fill = SubResource("SB_exp_fill")
+value = 0.0
+max_value = 50.0
+show_percentage = false
+
+[node name="MessagePanel" type="Panel" parent="UI"]
+offset_left = 8.0
+offset_top = 364.0
+offset_right = 360.0
+offset_bottom = 476.0
+theme_override_styles/panel = SubResource("SB_message")
+
+[node name="Message" type="Label" parent="UI/MessagePanel"]
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 336.0
+offset_bottom = 102.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = ""
+autowrap_mode = 3
+
+[node name="CommandPanel" type="Panel" parent="UI"]
+offset_left = 366.0
+offset_top = 364.0
+offset_right = 632.0
+offset_bottom = 476.0
+theme_override_styles/panel = SubResource("SB_panel")
+
+[node name="CommandGrid" type="GridContainer" parent="UI/CommandPanel"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 250.0
+offset_bottom = 100.0
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 20
+columns = 2
+
+[node name="FightButton" type="Button" parent="UI/CommandPanel/CommandGrid"]
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_focus_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_hover_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_pressed_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 22
+flat = true
+theme_override_styles/hover = SubResource("SB_focus")
+theme_override_styles/pressed = SubResource("SB_focus")
+theme_override_styles/focus = SubResource("SB_focus")
+text = "FIGHT"
+
+[node name="BagButton" type="Button" parent="UI/CommandPanel/CommandGrid"]
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_focus_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_hover_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_pressed_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 22
+flat = true
+theme_override_styles/hover = SubResource("SB_focus")
+theme_override_styles/pressed = SubResource("SB_focus")
+theme_override_styles/focus = SubResource("SB_focus")
+text = "BAG"
+
+[node name="PartyButton" type="Button" parent="UI/CommandPanel/CommandGrid"]
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_focus_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_hover_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_pressed_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 22
+flat = true
+theme_override_styles/hover = SubResource("SB_focus")
+theme_override_styles/pressed = SubResource("SB_focus")
+theme_override_styles/focus = SubResource("SB_focus")
+text = "PARTY"
+
+[node name="RunButton" type="Button" parent="UI/CommandPanel/CommandGrid"]
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_focus_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_hover_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_pressed_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 22
+flat = true
+theme_override_styles/hover = SubResource("SB_focus")
+theme_override_styles/pressed = SubResource("SB_focus")
+theme_override_styles/focus = SubResource("SB_focus")
+text = "RUN"
+
+[node name="MovePanel" type="Panel" parent="UI"]
+visible = false
+offset_left = 366.0
+offset_top = 364.0
+offset_right = 632.0
+offset_bottom = 476.0
+theme_override_styles/panel = SubResource("SB_panel")
+
+[node name="MoveGrid" type="GridContainer" parent="UI/MovePanel"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 250.0
+offset_bottom = 100.0
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
+columns = 2
+
+[node name="BagPanel" type="Panel" parent="UI"]
+visible = false
+offset_left = 366.0
+offset_top = 364.0
+offset_right = 632.0
+offset_bottom = 476.0
+theme_override_styles/panel = SubResource("SB_panel")
+
+[node name="Scroll" type="ScrollContainer" parent="UI/BagPanel"]
+offset_left = 12.0
+offset_top = 8.0
+offset_right = 254.0
+offset_bottom = 104.0
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="BagList" type="VBoxContainer" parent="UI/BagPanel/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="GameOverPanel" type="Panel" parent="UI"]
+visible = false
+offset_left = 150.0
+offset_top = 150.0
+offset_right = 490.0
+offset_bottom = 330.0
+theme_override_styles/panel = SubResource("SB_panel")
+
+[node name="GameOverLabel" type="Label" parent="UI/GameOverPanel"]
+offset_left = 0.0
+offset_top = 30.0
+offset_right = 340.0
+offset_bottom = 74.0
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 32
+text = "GAME OVER"
+horizontal_alignment = 1
+
+[node name="DefeatLabel" type="Label" parent="UI/GameOverPanel"]
+offset_left = 0.0
+offset_top = 82.0
+offset_right = 340.0
+offset_bottom = 108.0
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 17
+text = "You were knocked out."
+horizontal_alignment = 1
+
+[node name="TitleButton" type="Button" parent="UI/GameOverPanel"]
+offset_left = 70.0
+offset_top = 122.0
+offset_right = 270.0
+offset_bottom = 160.0
+theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_focus_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_hover_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_colors/font_pressed_color = Color(0.145, 0.141, 0.125, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("SB_panel")
+theme_override_styles/hover = SubResource("SB_focus")
+theme_override_styles/pressed = SubResource("SB_focus")
+theme_override_styles/focus = SubResource("SB_focus")
+text = "Return to Title"
+[node name="TimeBlock" type="Node" parent="."]
+script = ExtResource("6_timeblock")
+reason = &"battle"

@@ -1,0 +1,1166 @@
+extends CanvasLayer
+
+## Theodore's cellphone: a modern phone held up over the street screen, opened
+## and closed with `phone` (C by default, rebindable in the options screen).
+##
+## A PROTOTYPE, BUT NOT A PICTURE: every app reads live game state — the bank
+## shows Wallet's balance, the bills app pays what is owed, the phrase app lists
+## what Phrases knows and what it does not, the calendar reads GameClock's date
+## and CalendarEvents' dates, and the status bar clock is GameClock. Only the texts,
+## the mail and the websites are written here, as sample content for the design.
+##
+## NOTICES: one list of what the phone wants to tell him — today's calendar dates,
+## the messages he has not opened and the bill that is owed — built from the
+## systems that own each fact. Each notice opens the app behind it. Which
+## messages were opened lives here and is saved, so a load keeps the count.
+##
+## THE DATE IS THE CLOCK'S: the calendar app reads GameClock.season, season_day
+## and year at draw time. The phone keeps no date of its own, so the two can
+## never disagree.
+##
+## ONE PAGE AT A TIME: the phone keeps a small state machine instead of a tree of
+## screens. `_app` is the open app (empty on the home screen) and `_detail` is the
+## row opened inside it. BACK walks one step up and closes the phone from the
+## home screen; _render() draws the whole page from that state, so there is one
+## place that knows how the current page looks.
+##
+## PAUSES LIKE THE MENU: the tree is frozen and the clock is blocked with the
+## menu's own reason, so the chips step aside and time stops while he reads his
+## mail. The one-menu gate (UI_MODAL) is claimed, so the pause menu cannot open
+## on top of the phone.
+##
+## PROCESS_MODE_ALWAYS is load-bearing, as on the pause menu: a paused tree stops
+## processing for everything else, and this phone could neither take input nor
+## draw without it.
+
+const THEME := preload("res://resources/ui/retro_theme.tres")
+const UI_MODAL := preload("res://scripts/ui/ui_modal.gd")
+const PHRASES := preload("res://scripts/social/phrases.gd")
+## The GPS app: a full-screen map, built as a sibling of the phone's own screen
+## so it can take the whole page instead of a phone-sized hole in it.
+const MAP_SCREEN := preload("res://scripts/ui/phone_map.gd")
+## The letters and the numbers the run's words are built from, shared with the
+## computer's mail so the two screens cannot drift apart.
+const RUN := preload("res://scripts/ui/run_copy.gd")
+
+const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
+## The time-block reason the menu uses; the clock HUD and money HUD read it.
+const MENU_REASON: StringName = &"menu"
+## Over the pause menu's 120, so a phone opened from anywhere is on top.
+const LAYER: int = 130
+
+# The phone is a picture of one: a shell, a screen inside it, a status bar at
+# the top and a home pill at the bottom. Every number below is in screen pixels
+# at the game's 640x480 page.
+const SHELL_SIZE := Vector2(236, 452)
+const SCREEN_INSET: float = 10.0
+const STATUS_HEIGHT: float = 22.0
+const CONTENT_TOP: float = 30.0
+const CONTENT_HEIGHT: float = 374.0
+const CONTENT_PAD: float = 10.0
+const TILE_SIZE: float = 56.0
+const ICON_SIZE: float = 26.0
+
+## The home screen, in the order the grid fills. `icon` picks the shape PhoneIcon
+## draws, so a new app is one line here plus a builder in _render().
+const APPS: Array[Dictionary] = [
+	{"id": &"calendar", "label": "CALENDAR", "icon": &"calendar"},
+	{"id": &"notices", "label": "NOTICES", "icon": &"bell"},
+	{"id": &"texts", "label": "TEXTS", "icon": &"bubble"},
+	{"id": &"mail", "label": "MAIL", "icon": &"envelope"},
+	{"id": &"bank", "label": "BANK", "icon": &"card"},
+	{"id": &"bills", "label": "BILLS", "icon": &"bill"},
+	{"id": &"gps", "label": "GPS", "icon": &"pin"},
+	{"id": &"web", "label": "WEB", "icon": &"globe"},
+	{"id": &"phrases", "label": "PHRASES", "icon": &"lines"},
+]
+
+## The three texts. None of their words are written here: an entry names the part
+## of the run the thread is about, and _thread_lines and _thread_last build the
+## words from the game — the rent still owed, the desk's hours and pay, the
+## casino's record. Open the same text twice in one run and it can say something
+## new, because the bill was paid or a spin paid out in between.
+const THREADS: Array[Dictionary] = [
+	{"id": &"thread:mom", "who": "MOM", "kind": &"bill"},
+	{"id": &"thread:hollis", "who": "HOLLIS (WORK)", "kind": &"shift"},
+	{"id": &"thread:casino", "who": "THE 777", "kind": &"casino"},
+]
+
+## The internet, such as it is: three sites, a page each. The pages are built from
+## the run like the texts are — `kind` says which part of it the site is about —
+## so city hall knows the bill and the desk's hours, the academy knows which
+## phrases are still to learn, and the feed knows his day.
+const SITES: Array[Dictionary] = [
+	{"id": &"site:feed", "name": "grindfeed.net", "title": "GRINDFEED", "kind": &"feed"},
+	{"id": &"site:city", "name": "cityhall.gov", "title": "CITY HALL", "kind": &"city"},
+	{"id": &"site:academy", "name": "spam-academy.biz", "title": "SPAM ACADEMY", "kind": &"academy"},
+]
+
+var _open: bool = false
+var _app: StringName = &""
+## The row opened inside the app: a page (title and body) or a thread (its
+## lines). Empty on a list.
+var _detail: Dictionary = {}
+## The one line the bills page adds after a payment attempt.
+var _pay_note: String = ""
+## The messages and letters he has opened, by id. Unopened ones are the phone's
+## notices, and this is the only part of the phone a save needs.
+var _read: Dictionary = {}
+## The season the calendar page is showing: -1 until the app is opened. It is a
+## view, not a date: the game's date stays GameClock's, and nothing else reads
+## these two.
+var _cal_season: int = -1
+var _cal_year: int = 1
+
+var _root: Control = null
+var _status_time: Label = null
+var _list: VBoxContainer = null
+var _map: Control = null
+
+func _ready() -> void:
+	layer = LAYER
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build()
+	_map = MAP_SCREEN.new()
+	_map.name = "Map"
+	_map.closed.connect(_on_map_closed)
+	add_child(_map)
+	visible = false
+
+	# A new run starts with nothing opened.
+	var game: Node = get_node_or_null("/root/Game")
+	if game != null:
+		game.run_reset.connect(_on_run_reset)
+
+# --- Building the shell ---------------------------------------------------
+func _build() -> void:
+	_root = Control.new()
+	_root.name = "Root"
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.theme = THEME
+	add_child(_root)
+
+	var dim := Panel.new()
+	dim.name = "Dim"
+	dim.theme_type_variation = &"DimOverlay"
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(dim)
+
+	var centre := CenterContainer.new()
+	centre.name = "Centre"
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	centre.mouse_filter = Control.MOUSE_FILTER_PASS
+	_root.add_child(centre)
+
+	var shell := Panel.new()
+	shell.name = "Shell"
+	shell.theme_type_variation = &"PhoneShell"
+	shell.custom_minimum_size = SHELL_SIZE
+	shell.mouse_filter = Control.MOUSE_FILTER_STOP
+	centre.add_child(shell)
+
+	var screen := Panel.new()
+	screen.name = "Screen"
+	screen.theme_type_variation = &"PhoneScreen"
+	screen.position = Vector2(SCREEN_INSET, SCREEN_INSET)
+	screen.size = SHELL_SIZE - Vector2(SCREEN_INSET, SCREEN_INSET) * 2.0
+	screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	shell.add_child(screen)
+
+	_build_status_bar(screen)
+	_build_content(screen)
+
+	# The home pill: the one detail that makes a rounded rectangle read as a
+	# phone rather than a window.
+	var pill := Panel.new()
+	pill.name = "HomePill"
+	pill.theme_type_variation = &"PhonePill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.position = Vector2((screen.size.x - 64.0) * 0.5, screen.size.y - 9.0)
+	pill.size = Vector2(64.0, 3.0)
+	screen.add_child(pill)
+
+func _build_status_bar(screen: Panel) -> void:
+	var bar := Panel.new()
+	bar.name = "StatusBar"
+	bar.theme_type_variation = &"PhoneBar"
+	bar.size = Vector2(screen.size.x, STATUS_HEIGHT)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(bar)
+
+	_status_time = Label.new()
+	_status_time.name = "Time"
+	_status_time.theme_type_variation = &"PhoneSmall"
+	_status_time.position = Vector2(12.0, 5.0)
+	screen.add_child(_status_time)
+
+	var icons := StatusIcons.new()
+	icons.name = "Icons"
+	icons.position = Vector2(screen.size.x - 52.0, 6.0)
+	icons.size = Vector2(38.0, 12.0)
+	icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(icons)
+
+func _build_content(screen: Panel) -> void:
+	var content := ScrollContainer.new()
+	content.name = "Content"
+	content.position = Vector2(CONTENT_PAD, CONTENT_TOP)
+	content.size = Vector2(screen.size.x - CONTENT_PAD * 2.0, CONTENT_HEIGHT)
+	content.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The focused row is scrolled into sight, so the phone works from the pad.
+	content.follow_focus = true
+	screen.add_child(content)
+
+	_list = VBoxContainer.new()
+	_list.name = "List"
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 5)
+	content.add_child(_list)
+
+# --- Opening and closing --------------------------------------------------
+## Closed on the title screen, where there is no run and no phone, while another
+## full-screen menu holds the gate, and while the tree is already paused (the
+## pause menu does not take the gate, so the pause state is the second guard).
+func _can_open() -> bool:
+	if _open or get_tree().paused or UI_MODAL.is_held():
+		return false
+	var scene: Node = get_tree().current_scene
+	return scene != null and scene.scene_file_path != MAIN_MENU_SCENE
+
+func open() -> void:
+	if not _can_open():
+		return
+	_open = true
+	visible = true
+	get_tree().paused = true
+	EventBus.time_block_requested.emit(MENU_REASON)
+	UI_MODAL.claim(self)
+	_go_home()
+	UiSound.play(UiSound.SELECT)
+
+func close() -> void:
+	if not _open:
+		return
+	_open = false
+	visible = false
+	get_tree().paused = false
+	EventBus.time_unblock_requested.emit(MENU_REASON)
+	UI_MODAL.release(self)
+	UiSound.play(UiSound.CANCEL)
+
+# --- Moving between pages -------------------------------------------------
+func _go_home() -> void:
+	_app = &""
+	_detail = {}
+	_pay_note = ""
+	_render()
+
+## One step up: the detail goes back to its list, the list goes back to the home
+## screen, and the home screen closes the phone.
+func _back() -> void:
+	if not _detail.is_empty():
+		_detail = {}
+	elif _app != &"":
+		_app = &""
+	else:
+		close()
+		return
+	_pay_note = ""
+	UiSound.play(UiSound.CANCEL)
+	_render()
+
+## The map takes the whole page, so the phone's own screen steps aside while it
+## is up, the way the pause menu steps aside for the bag.
+func _open_map() -> void:
+	if not _open or _map == null:
+		return
+	_root.visible = false
+	_map.open()
+
+func _on_map_closed() -> void:
+	if not _open:
+		return
+	_root.visible = true
+	_render()
+
+## The GPS is not drawn inside the phone's screen: the map takes the whole page,
+## so it opens over it and the screen steps aside. The home tile and a row both
+## come here, so neither way in can leave a page with a title and nothing under it.
+func _open_app(app: StringName) -> void:
+	if app == &"gps":
+		_open_map()
+		return
+	_app = app
+	_detail = {}
+	_pay_note = ""
+	# The calendar opens on the season he is in; from there he may look ahead.
+	if app == &"calendar":
+		_cal_season = int(GameClock.season)
+		_cal_year = int(GameClock.year)
+	UiSound.play(UiSound.SELECT)
+	_render()
+
+func _show_page(title: String, body: String) -> void:
+	_detail = {"kind": &"page", "title": title, "body": body}
+	UiSound.play(UiSound.SELECT)
+	_render()
+
+## One press from any list. The id names what it opens, so the builders and this
+## handler cannot drift apart: "app:texts", "thread:mom", "mail:hr", "site:feed",
+## "phrase:calm", "locked:beg", "bills:pay".
+func _on_row(id: StringName) -> void:
+	var key := String(id)
+	if key.begins_with("app:"):
+		_open_app(StringName(key.trim_prefix("app:")))
+	elif key.begins_with("thread:"):
+		var thread := _find(THREADS, id)
+		if not thread.is_empty():
+			_mark_read(id)
+			_detail = {"kind": &"thread", "thread": thread}
+			UiSound.play(UiSound.SELECT)
+			_render()
+	elif key.begins_with("mail:"):
+		var mail := _find(RUN.LETTERS, id)
+		if not mail.is_empty():
+			_mark_read(id)
+			_show_page(String(mail["from"]),
+					String(mail["subject"]) + "\n\n" + RUN.body(mail))
+	elif key.begins_with("site:"):
+		var site := _find(SITES, id)
+		if not site.is_empty():
+			_show_page(String(site["title"]), _site_body(site))
+	elif key.begins_with("phrase:"):
+		var phrase := PHRASES.by_id(StringName(key.trim_prefix("phrase:")))
+		if not phrase.is_empty():
+			_show_page(String(phrase["label"]), _phrase_body(phrase))
+	elif key.begins_with("locked:"):
+		for entry in PHRASES.locked():
+			if String(entry["id"]) == key.trim_prefix("locked:"):
+				_show_page(String(entry["label"]), "NOT LEARNED YET.\n\n" + String(entry["how"]))
+				return
+	elif id == &"bills:pay":
+		_pay_bills()
+
+# --- Rendering ------------------------------------------------------------
+func _render() -> void:
+	# Rows leave the tree before the new ones go in: a row freed from inside its
+	# own pressed signal would still be drawing, so it is unparented now and
+	# freed at the end of the frame.
+	for child in _list.get_children():
+		_list.remove_child(child)
+		child.queue_free()
+	_status_time.text = _clock_text()
+	if _app == &"":
+		_build_home()
+	else:
+		_build_header(_app_title())
+		if _detail.get("kind", &"") == &"page":
+			_add_card(String(_detail["title"]), String(_detail["body"]))
+		else:
+			match _app:
+				&"texts":
+					_build_texts()
+				&"mail":
+					_build_mail()
+				&"bank":
+					_build_bank()
+				&"bills":
+					_build_bills()
+				&"web":
+					_build_web()
+				&"phrases":
+					_build_phrases()
+				&"calendar":
+					_build_calendar()
+				&"notices":
+					_build_notices()
+	var first: Button = _first_button(_list)
+	if first != null:
+		first.grab_focus.call_deferred()
+
+func _build_home() -> void:
+	var greet := Label.new()
+	greet.theme_type_variation = &"PhoneTitle"
+	greet.text = _greeting()
+	greet.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_list.add_child(greet)
+
+	var grid := GridContainer.new()
+	grid.name = "Apps"
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	_list.add_child(grid)
+
+	for app in APPS:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 4)
+		grid.add_child(cell)
+
+		var tile := Button.new()
+		tile.name = "%sTile" % String(app["id"]).capitalize()
+		tile.theme_type_variation = &"PhoneTile"
+		tile.custom_minimum_size = Vector2(TILE_SIZE, TILE_SIZE)
+		tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		tile.pressed.connect(_open_app.bind(app["id"]))
+		# Focus follows the pointer, the way the pause menu's rows do.
+		tile.mouse_entered.connect(tile.grab_focus)
+		cell.add_child(tile)
+
+		var icon := PhoneIcon.new()
+		icon.kind = app["icon"]
+		icon.position = Vector2((TILE_SIZE - ICON_SIZE) * 0.5, (TILE_SIZE - ICON_SIZE) * 0.5)
+		icon.size = Vector2(ICON_SIZE, ICON_SIZE)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(icon)
+
+		var label := Label.new()
+		label.theme_type_variation = &"PhoneSmall"
+		label.text = String(app["label"])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cell.add_child(label)
+
+	# What the phone wants to tell him, under the grid the way a phone's notices
+	# sit under its buttons: today's dates, new messages and the bill.
+	_add_notices_card()
+
+	var hint := Label.new()
+	hint.theme_type_variation = &"PhoneHint"
+	hint.text = "ARROWS MOVE   ENTER OK   C CLOSE"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_list.add_child(hint)
+
+func _build_header(title: String) -> void:
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 6)
+	_list.add_child(header)
+
+	var back := Button.new()
+	back.name = "Back"
+	back.theme_type_variation = &"PhoneRow"
+	back.custom_minimum_size = Vector2(38.0, 22.0)
+	back.text = "BACK"
+	back.add_theme_font_size_override("font_size", 9)
+	back.pressed.connect(_back)
+	header.add_child(back)
+
+	var label := Label.new()
+	label.theme_type_variation = &"PhoneTitle"
+	label.text = title
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header.add_child(label)
+
+func _build_texts() -> void:
+	if _detail.get("kind", &"") == &"thread":
+		for line in _thread_lines(_detail["thread"]):
+			_add_bubble(String(line["text"]), bool(line["mine"]))
+		return
+	for thread in THREADS:
+		_add_row(String(thread["who"]), _thread_last(thread), thread["id"])
+
+func _build_mail() -> void:
+	for mail in RUN.LETTERS:
+		_add_row(String(mail["from"]), String(mail["subject"]), mail["id"])
+
+## The bank: the balance and the last three entries, nothing to press. The bill
+## has its own app, so the money and the debt are not two buttons on one page.
+func _build_bank() -> void:
+	_add_card("BALANCE", Wallet.money_text())
+	# The week's pay before it lands, so the player can plan the week around Friday.
+	_add_card("PAYDAY", RUN.payday_line())
+	var recent: Array[Dictionary] = Wallet.get_transactions(3)
+	if recent.is_empty():
+		return
+	_add_hint("RECENT")
+	# Newest first: a statement is read from the top.
+	for index in range(recent.size() - 1, -1, -1):
+		var entry: Dictionary = recent[index]
+		var amount: int = int(entry["amount"])
+		var tint: Color = THEME.get_color(&"good" if amount >= 0 else &"bad", &"Phone")
+		_add_card(String(entry["reason"]).capitalize(), Wallet.format(amount), tint)
+
+## The bill, in the app that pays it: what is owed, when it is due, and one row
+## that settles every late week at once. Every number is read from Bills, so this
+## page and the bill chip on the street cannot disagree.
+func _build_bills() -> void:
+	_add_card("THE BILL", RUN.bill_line())
+	_add_hint(String(Bills.due_text()).to_upper())
+	_add_card("BALANCE", Wallet.money_text())
+	_add_row("PAY THE BILL", "PAY EVERYTHING THAT IS OWED", &"bills:pay")
+	if not _pay_note.is_empty():
+		_add_hint(_pay_note)
+
+func _build_web() -> void:
+	_add_hint("THE IN-GAME INTERNET")
+	for site in SITES:
+		_add_row(String(site["name"]), String(site["title"]), site["id"])
+
+func _build_phrases() -> void:
+	_add_hint("LEARNED")
+	for phrase in PHRASES.all():
+		_add_row(String(phrase["label"]),
+				"DC %d   GOODWILL +%d   PENALTY -%d" % [
+					int(phrase["dc"]), int(phrase["goodwill"]), int(phrase["penalty"])],
+				StringName("phrase:" + String(phrase["id"])))
+	_add_hint("NOT LEARNED YET")
+	for phrase in PHRASES.locked():
+		_add_row(String(phrase["label"]), String(phrase["how"]).to_upper(),
+				StringName("locked:" + String(phrase["id"])))
+
+# --- The calendar ---------------------------------------------------------
+## The date, this season as a grid of thirty days with the weekdays over it, and
+## a line for every date in the season. Every number is asked of GameClock and
+## CalendarEvents at draw time, so this page cannot show a date of its own.
+func _build_calendar() -> void:
+	if _cal_season < 0:
+		_cal_season = int(GameClock.season)
+		_cal_year = int(GameClock.year)
+	var season: int = _cal_season
+	var year: int = _cal_year
+	_add_card("TODAY", "%s   YEAR %d" % [String(GameClock.date_text()).to_upper(),
+			int(GameClock.year)])
+	_add_calendar_nav(season, year)
+	var today_here: bool = season == int(GameClock.season) and year == int(GameClock.year)
+	if today_here:
+		_add_hint("%s   %s LEFT" % [String(GameClock.season_text()).to_upper(),
+				RUN.count(int(GameClock.days_left_in_season()), "DAY").to_upper()])
+
+	# The dates of the season on show, asked once: the grid's stars and the list
+	# under it are made from the same answer.
+	var dates: Array[Dictionary] = []
+	var events: Node = get_node_or_null("/root/CalendarEvents")
+	if events != null:
+		dates.append_array(events.in_season(season, year))
+	var marked: Dictionary = {}
+	for entry in dates:
+		marked[int(entry["season_day"])] = true
+
+	var grid := GridContainer.new()
+	grid.name = "Calendar"
+	grid.columns = 7
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", 1)
+	grid.add_theme_constant_override("v_separation", 1)
+	_list.add_child(grid)
+
+	for index in 7:
+		var head := Label.new()
+		head.theme_type_variation = &"PhoneSmall"
+		head.text = String(GameClock.weekday_name(index)).to_upper().left(2)
+		head.custom_minimum_size = Vector2(25.0, 0.0)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		grid.add_child(head)
+	# Day 1 of a season does not always fall on a Monday, so the grid starts with
+	# as many empty cells as the clock puts weekdays before it.
+	var first_weekday: int = int(GameClock.date_of(
+			int(GameClock.day_for(season, 1, year)))["weekday"])
+	for _blank in first_weekday:
+		var empty := Control.new()
+		empty.custom_minimum_size = Vector2(25.0, 14.0)
+		grid.add_child(empty)
+	for day_index in GameClock.DAYS_PER_SEASON:
+		var number: int = day_index + 1
+		grid.add_child(_calendar_cell(number,
+				today_here and number == int(GameClock.season_day), marked.has(number)))
+
+	_build_calendar_list(dates, season)
+
+## The three buttons over the grid: back a season, the season on show (which goes
+## back to today), and on a season.
+func _add_calendar_nav(season: int, year: int) -> void:
+	var nav := HBoxContainer.new()
+	nav.name = "SeasonNav"
+	nav.add_theme_constant_override("separation", 6)
+	_list.add_child(nav)
+	_add_nav_button(nav, "<", _shift_season.bind(-1))
+
+	var centre := Button.new()
+	centre.name = "Season"
+	centre.theme_type_variation = &"PhoneRow"
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centre.text = "%s  YEAR %d" % [String(GameClock.SEASON_NAMES[season]).to_upper(), year]
+	centre.add_theme_font_size_override("font_size", 9)
+	centre.pressed.connect(_go_to_today)
+	nav.add_child(centre)
+
+	_add_nav_button(nav, ">", _shift_season.bind(1))
+
+func _add_nav_button(parent: Control, text: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.theme_type_variation = &"PhoneRow"
+	button.custom_minimum_size = Vector2(26.0, 22.0)
+	button.text = text
+	button.add_theme_font_size_override("font_size", 11)
+	button.pressed.connect(callback)
+	parent.add_child(button)
+
+## A season on, or a season back, over the year ends both ways. The clock is not
+## touched: this only moves the page.
+func _shift_season(delta: int) -> void:
+	var season: int = _cal_season
+	var year: int = _cal_year
+	season += delta
+	while season < 0:
+		season += GameClock.SEASONS_PER_YEAR
+		year -= 1
+	while season >= GameClock.SEASONS_PER_YEAR:
+		season -= GameClock.SEASONS_PER_YEAR
+		year += 1
+	_cal_season = season
+	_cal_year = maxi(year, 1)
+	UiSound.play(UiSound.SELECT)
+	_render()
+
+## The middle button: back to the season the run is in.
+func _go_to_today() -> void:
+	_cal_season = int(GameClock.season)
+	_cal_year = int(GameClock.year)
+	UiSound.play(UiSound.SELECT)
+	_render()
+
+## One day of the season: its number, in brackets when it is today, with a star
+## when a date falls on it.
+func _calendar_cell(day_in_season: int, is_today: bool, marked: bool) -> Label:
+	var cell := Label.new()
+	cell.theme_type_variation = &"PhoneSmall"
+	cell.add_theme_font_size_override("font_size", 8)
+	cell.custom_minimum_size = Vector2(25.0, 14.0)
+	cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cell.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var number: String = "%d%s" % [day_in_season, "*" if marked else ""]
+	cell.text = "[%s]" % number if is_today else number
+	if is_today:
+		cell.add_theme_color_override("font_color", THEME.get_color(&"accent", &"Phone"))
+	elif marked:
+		cell.add_theme_color_override("font_color", THEME.get_color(&"good", &"Phone"))
+	return cell
+
+## The dates of the season on show under the grid, in date order.
+func _build_calendar_list(dates: Array[Dictionary], season: int) -> void:
+	if dates.is_empty():
+		_add_hint("NO DATES IN THIS SEASON")
+		return
+	_add_hint("THIS SEASON")
+	for entry in dates:
+		_add_card(String(entry["name"]).to_upper(), "%s %d, %s" % [
+				String(GameClock.SEASON_NAMES[season]).to_upper(), int(entry["season_day"]),
+				String(GameClock.weekday_name(int(entry["weekday"]))).to_upper()])
+
+# --- Notices --------------------------------------------------------------
+## The notices, newest reason first: today's dates, the messages he has not
+## opened, the bill that is owed. Each is built from the system that owns the
+## fact, so a notice cannot say something its app does not.
+func _notices() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var events: Node = get_node_or_null("/root/CalendarEvents")
+	if events != null:
+		for entry: Dictionary in events.today():
+			out.append({"title": String(entry["name"]).to_upper(), "sub": "TODAY",
+					"target": &"app:calendar"})
+	var unread: int = _unread_count()
+	if unread > 0:
+		out.append({"title": "MESSAGES", "sub": "%d NEW" % unread, "target": &"app:texts"})
+	if int(Bills.owed_cents()) > 0:
+		out.append({"title": "BILL", "sub": RUN.bill_line(), "target": &"app:bills"})
+	return out
+
+func _build_notices() -> void:
+	var notices: Array[Dictionary] = _notices()
+	if notices.is_empty():
+		_add_hint("NOTHING TO REPORT")
+	else:
+		for notice in notices:
+			_add_row(String(notice["title"]), String(notice["sub"]), notice["target"])
+	# What is coming, so a quiet day still says what to plan for.
+	var events: Node = get_node_or_null("/root/CalendarEvents")
+	if events == null:
+		return
+	var next: Dictionary = events.next_event()
+	if next.is_empty() or int(next["day"]) <= int(GameClock.day):
+		return
+	_add_hint("COMING UP")
+	_add_card(String(next["name"]).to_upper(), String(events.date_line(next)).to_upper())
+
+## The same list, as a card under the app grid.
+func _add_notices_card() -> void:
+	var box: VBoxContainer = _add_card("NOTICES", "")
+	var notices: Array[Dictionary] = _notices()
+	if notices.is_empty():
+		_add_card_line(box, "Nothing new.")
+		return
+	# Three lines at most: the card is a glance, the NOTICES app is the list.
+	for notice in notices.slice(0, 3):
+		_add_card_line(box, "%s  %s" % [String(notice["title"]), String(notice["sub"])])
+
+func _mark_read(id: StringName) -> void:
+	_read[String(id)] = true
+
+func _on_run_reset() -> void:
+	_read.clear()
+
+func _unread_count() -> int:
+	var count: int = 0
+	for thread in THREADS:
+		if not _read.has(String(thread["id"])):
+			count += 1
+	for mail in RUN.LETTERS:
+		if not _read.has(String(mail["id"])):
+			count += 1
+	return count
+
+# --- The pieces a page is made of -----------------------------------------
+## One tappable line: a title and a smaller line under it, with the whole row as
+## the button so the pad and the pointer both work.
+func _add_row(title: String, sub: String, id: StringName) -> void:
+	var button := Button.new()
+	button.theme_type_variation = &"PhoneRow"
+	button.custom_minimum_size = Vector2(0, 38)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(_on_row.bind(id))
+	button.mouse_entered.connect(button.grab_focus)
+	_list.add_child(button)
+
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 9.0
+	box.offset_top = 4.0
+	box.offset_right = -9.0
+	box.offset_bottom = -4.0
+	box.add_theme_constant_override("separation", 0)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(box)
+
+	var head := Label.new()
+	head.theme_type_variation = &"PhoneRowTitle"
+	head.text = title
+	box.add_child(head)
+
+	var line := Label.new()
+	line.theme_type_variation = &"PhoneRowSub"
+	line.text = sub
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	box.add_child(line)
+
+func _add_card(heading: String, value: String,
+		tint: Color = Color.TRANSPARENT) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"PhoneCard"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	panel.add_child(box)
+
+	var head := Label.new()
+	head.theme_type_variation = &"PhoneHint"
+	head.text = heading
+	box.add_child(head)
+
+	if not value.is_empty():
+		_add_card_line(box, value, tint)
+	return box
+
+## One more line on a card, for the cards that hold a list.
+func _add_card_line(box: VBoxContainer, text: String,
+		tint: Color = Color.TRANSPARENT) -> void:
+	var line := Label.new()
+	line.theme_type_variation = &"PhoneText"
+	line.text = text
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if tint.a > 0.0:
+		line.add_theme_color_override("font_color", tint)
+	box.add_child(line)
+
+## A chat bubble: his own lines on the right in the accent bubble, the other
+## person's on the left in the grey one.
+func _add_bubble(text: String, mine: bool) -> void:
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"PhoneBubbleRight" if mine else &"PhoneBubbleLeft"
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_END if mine else Control.SIZE_SHRINK_BEGIN
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list.add_child(panel)
+
+	var line := Label.new()
+	line.theme_type_variation = &"PhoneText"
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# A bubble never runs wider than the screen, and the floor stops a short line
+	# from reading as a chip.
+	line.custom_minimum_size = Vector2(140.0, 0.0)
+	line.text = text
+	panel.add_child(line)
+
+func _add_hint(text: String) -> void:
+	var label := Label.new()
+	label.theme_type_variation = &"PhoneHint"
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_list.add_child(label)
+
+# --- Reading the game -----------------------------------------------------
+func _clock_text() -> String:
+	var clock: Node = get_node_or_null("/root/GameClock")
+	if clock == null:
+		return ""
+	return "%s  %s" % [String(clock.weekday_text()).to_upper(), String(clock.time_text(true))]
+
+func _greeting() -> String:
+	var clock: Node = get_node_or_null("/root/GameClock")
+	if clock == null:
+		return "PHONE"
+	return "GOOD " + String(clock.period_text()).to_upper()
+
+func _app_title() -> String:
+	for app in APPS:
+		if app["id"] == _app:
+			return String(app["label"])
+	return ""
+
+# --- The words, from the run ----------------------------------------------
+## One thread said now, as bubbles. `mine` puts a line in his own bubble.
+func _thread_lines(thread: Dictionary) -> Array[Dictionary]:
+	match StringName(thread["kind"]):
+		&"bill":
+			return _bill_lines()
+		&"shift":
+			return _shift_lines()
+	return _casino_lines()
+
+## The line a thread shows in the list before it is opened.
+func _thread_last(thread: Dictionary) -> String:
+	match StringName(thread["kind"]):
+		&"bill":
+			return _bill_preview()
+		&"shift":
+			return _shift_preview()
+	return _casino_preview()
+
+## The rent: what is owed now, and how many weeks of it are late.
+func _bill_preview() -> String:
+	var owed: int = int(Bills.owed_cents())
+	if owed <= 0:
+		return "The rent is paid. Thank you."
+	var weeks: int = int(Bills.late_weeks())
+	if weeks > 0:
+		return "The rent is %s and %s late." % [Wallet.format(owed), RUN.count(weeks, "week")]
+	# Not "it was due": on the first afternoon the next Sunday is still six days
+	# away, and a preview that says it is late would read as a bug.
+	return "The rent is %s. Due Sunday noon." % Wallet.format(owed)
+
+func _bill_lines() -> Array[Dictionary]:
+	var owed: int = int(Bills.owed_cents())
+	if owed <= 0:
+		return [
+			{"mine": false, "text": "You paid the rent. I saw it go out."},
+			{"mine": false, "text": "Thank you, sweetheart. The lights stay on."},
+		]
+	var days: int = int(Bills.minutes_left()) / (24 * 60)
+	var lines: Array[Dictionary] = [
+		{"mine": false, "text": "Theodore. The rent is %s." % Wallet.format(owed)},
+		{"mine": false, "text": "Sunday noon, %s from now." % RUN.count(days, "day")},
+	]
+	var weeks: int = int(Bills.late_weeks())
+	if weeks > 0:
+		lines.append({"mine": false, "text": "%s unpaid. It grows every Sunday." % RUN.count(weeks, "week")})
+	lines.append({"mine": true, "text": "I get paid on Friday. It goes out then."})
+	return lines
+
+func _shift_preview() -> String:
+	return "Desk 4 is %s." % RUN.desk_phrase()
+
+func _shift_lines() -> Array[Dictionary]:
+	var lines: Array[Dictionary] = [
+		{"mine": false, "text": "Desk 4 is yours today. The desk is %s." % RUN.desk_phrase()},
+		{"mine": false, "text": "Three sheets a shift. " + RUN.shift_pay()},
+	]
+	var last: Dictionary = RUN.last_entry(&"stamp_pay")
+	if not last.is_empty():
+		lines.append({"mine": false, "text": "Your last shift paid %s. Not nothing." % [
+			Wallet.format(int(last["amount"]))]})
+	lines.append({"mine": true, "text": "%s. I know." % RUN.shift_hours()})
+	return lines
+
+## The casino's record, read from the wallet's statement: a spin is a slot bet
+## and a payout is a slot win, so nothing here counts anything of its own.
+func _casino_stats() -> Dictionary:
+	var spins: int = 0
+	var won: int = 0
+	var last_reason: StringName = &""
+	var last_amount: int = 0
+	for entry in Wallet.get_transactions():
+		var reason := StringName(entry["reason"])
+		var amount: int = int(entry["amount"])
+		if reason == &"slot_bet":
+			spins += 1
+		elif reason == &"slot_win":
+			won += amount
+		else:
+			continue
+		last_reason = reason
+		last_amount = amount
+	return {"spins": spins, "won": won,
+			"last_win": last_amount if last_reason == &"slot_win" else 0}
+
+func _casino_preview() -> String:
+	var stats := _casino_stats()
+	var spins: int = int(stats["spins"])
+	if spins == 0:
+		return "No lever pulled yet."
+	return "%s. The reels have paid %s." % [RUN.count(spins, "spin"), Wallet.format(int(stats["won"]))]
+
+func _casino_lines() -> Array[Dictionary]:
+	var stats := _casino_stats()
+	var spins: int = int(stats["spins"])
+	var lines: Array[Dictionary] = [
+		{"mine": false, "text": "THE 777. The JACKPOT banks are lit all night."},
+	]
+	if spins == 0:
+		lines.append({"mine": false, "text": "No lever pulled yet. The first spin is free to dream about."})
+		return lines
+	lines.append({"mine": false, "text": "%s so far. The reels have paid %s." % [
+		RUN.count(spins, "spin"), Wallet.format(int(stats["won"]))]})
+	if int(stats["last_win"]) > 0:
+		lines.append({"mine": false, "text": "The last win was %s. Come back for the rest." % [
+			Wallet.format(int(stats["last_win"]))]})
+	else:
+		lines.append({"mine": false, "text": "The last spin paid nothing. The lever is still warm."})
+	lines.append({"mine": true, "text": "One more."})
+	return lines
+
+## A page of the internet, built from the run.
+func _site_body(site: Dictionary) -> String:
+	match StringName(site["kind"]):
+		&"city":
+			return _city_hall_page()
+		&"academy":
+			return _academy_page()
+	return _feed_page()
+
+## City hall: the office's own hours and the bill that is owed.
+func _city_hall_page() -> String:
+	# The page title already says CITY HALL, so the body starts with the news.
+	var lines: PackedStringArray = [
+		"THE OFFICE IS %s." % RUN.desk_phrase().to_upper(),
+		"The stamp desk takes shifts %s, Monday to Friday." % RUN.shift_hours(),
+		"",
+		"BILLS",
+	]
+	lines.append_array(RUN.bill_status())
+	return "\n".join(lines)
+
+## The academy: the phrases he has not learned, named from the phrase table so the
+## page, the phrase app and the standoff menu can never disagree.
+func _academy_page() -> String:
+	var lines: PackedStringArray = [
+		"LEARN TO TALK YOUR WAY OUT",
+		"",
+		"You know %s." % RUN.count(PHRASES.all().size(), "phrase"),
+		"",
+	]
+	var locked: Array[Dictionary] = PHRASES.locked()
+	if locked.is_empty():
+		lines.append("Nothing left to teach. For now.")
+		return "\n".join(lines)
+	lines.append("STILL TO LEARN")
+	for index in locked.size():
+		lines.append("%d  %s" % [index + 1, String(locked[index]["label"])])
+		lines.append("   %s" % String(locked[index]["how"]))
+	return "\n".join(lines)
+
+## The feed: his day in the town, from the clock, the statement, the flags of the
+## people he has talked down and the phrase table.
+func _feed_page() -> String:
+	var totals: Dictionary = RUN.day_totals()
+	var learned: int = PHRASES.all().size()
+	return "\n".join([
+		"YOUR CITY, TODAY",
+		"%s, %s." % [String(GameClock.weekday_text()).capitalize(),
+				String(GameClock.period_text()).to_lower()],
+		"",
+		"Level %d." % int(Game.player_stats.get("level", 1)),
+		"%s in. %s out." % [Wallet.format(int(totals["in"])), Wallet.format(int(totals["out"]))],
+		_resting_line(),
+		"%s learned. %s still to find." % [
+			RUN.count(learned, "phrase"), RUN.count(PHRASES.locked().size(), "phrase")],
+	])
+
+## Who is off the street right now: the beaten marks the world sets, asked the
+## same way the standoff menu asks them.
+func _resting_line() -> String:
+	var away: PackedStringArray = []
+	for key in Game.flags:
+		var name: String = String(key)
+		if not name.begins_with("beaten:"):
+			continue
+		name = name.trim_prefix("beaten:")
+		if not Game.can_fight_enemy(name):
+			away.append(name.to_upper())
+	if away.is_empty():
+		return "Nobody is off the street today."
+	return "Off the street: %s." % ", ".join(away)
+
+## What a learned phrase does, said in the words the phrase table uses, plus the
+## line he says when he uses it.
+func _phrase_body(phrase: Dictionary) -> String:
+	return "DIFFICULTY %d\nA GOOD ROLL ADDS %d\nA BAD ROLL TAKES %d\n\n%s" % [
+		int(phrase["dc"]), int(phrase["goodwill"]), int(phrase["penalty"]),
+		String(phrase["line"])]
+
+func _pay_bills() -> void:
+	var owed: int = int(Bills.owed_cents())
+	if owed <= 0:
+		_pay_note = "NOTHING TO PAY"
+	elif bool(Bills.pay()):
+		_pay_note = "PAID " + Wallet.format(owed)
+	else:
+		_pay_note = "NOT ENOUGH MONEY   NEED " + Wallet.format(owed)
+	UiSound.play(UiSound.SELECT)
+	_render()
+
+# --- Saving ---------------------------------------------------------------
+## SaveSystem finds these three on any root node; the phone only has to keep
+## which messages were opened, because everything else on it is read from the
+## systems that own it.
+func save_key() -> StringName:
+	return &"phone"
+
+func save_data() -> Dictionary:
+	return {"read": _read.keys()}
+
+func load_data(data: Dictionary) -> void:
+	_read.clear()
+	var saved: Variant = data.get("read", [])
+	if saved is Array:
+		for id: Variant in saved:
+			_read[String(id)] = true
+
+# --- Input ----------------------------------------------------------------
+## C opens and closes the phone from anywhere the phone may open. It is taken
+## here, before the GUI, so the key is the phone's and nothing else's.
+func _input(event: InputEvent) -> void:
+	if not event.is_action_pressed("phone") or event.is_echo():
+		return
+	# The map is up: this press is its own, and it takes it in its own handler.
+	if _map != null and _map.visible:
+		return
+	if _open:
+		close()
+	elif _can_open():
+		open()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+## Esc walks one page back, as it does everywhere else in the game.
+func _unhandled_input(event: InputEvent) -> void:
+	if not _open or not event.is_action_pressed("ui_cancel"):
+		return
+	_back()
+	get_viewport().set_input_as_handled()
+
+# --- Helpers --------------------------------------------------------------
+func _find(table: Array[Dictionary], id: StringName) -> Dictionary:
+	for entry in table:
+		if entry["id"] == id:
+			return entry
+	return {}
+
+## The first button in a page, so the pad starts on something. The first button
+## on the home screen is inside a cell of the grid, hence the walk.
+func _first_button(node: Node) -> Button:
+	for child in node.get_children():
+		if child is Button:
+			return child
+		var found: Button = _first_button(child)
+		if found != null:
+			return found
+	return null
+
+# --- Icons ----------------------------------------------------------------
+## The app icons, drawn rather than shipped as art, so a prototype does not
+## carry five bitmaps that the real design would replace anyway. The colour comes
+## from the theme's Phone accent, and the shapes are only as detailed as a 26 px
+## tile can show.
+class PhoneIcon extends Control:
+	var kind: StringName = &""
+
+	func _draw() -> void:
+		var accent: Color = get_theme_color(&"accent", &"Phone")
+		var ink: Color = get_theme_color(&"ink", &"Phone")
+		var box := Vector2(size.x, size.y)
+		match kind:
+			&"bubble":
+				_round(Rect2(0.0, 1.0, box.x, box.y - 8.0), 7, accent)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(7.0, box.y - 8.0),
+					Vector2(7.0, box.y - 1.0),
+					Vector2(14.0, box.y - 8.0)]), accent)
+				for i in 3:
+					draw_circle(Vector2(7.0 + float(i) * 6.0, box.y * 0.5 - 3.0), 1.6, ink)
+			&"envelope":
+				_round(Rect2(0.0, 4.0, box.x, box.y - 8.0), 3, accent)
+				draw_polyline(PackedVector2Array([
+					Vector2(1.0, 5.5),
+					Vector2(box.x * 0.5, box.y * 0.55),
+					Vector2(box.x - 1.0, 5.5)]), ink, 1.8)
+			&"card":
+				_round(Rect2(0.0, 5.0, box.x, box.y - 10.0), 3, accent)
+				draw_rect(Rect2(0.0, 9.0, box.x, 3.0), ink)
+				draw_rect(Rect2(3.0, 14.0, 6.0, 4.0), ink)
+			&"bill":
+				_round(Rect2(5.0, 1.0, box.x - 10.0, box.y - 3.0), 2, accent)
+				for i in 3:
+					draw_rect(Rect2(9.0, 7.0 + float(i) * 5.0,
+							box.x - 18.0 - float(i) * 4.0, 2.0), ink)
+			&"globe":
+				draw_circle(box * 0.5, box.x * 0.48, accent)
+				draw_arc(box * 0.5, box.x * 0.33, 0.0, TAU, 24, ink, 1.4)
+				draw_line(Vector2(1.0, box.y * 0.5), Vector2(box.x - 1.0, box.y * 0.5), ink, 1.4)
+			&"pin":
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(box.x * 0.5, box.y),
+					Vector2(3.0, box.y * 0.55),
+					Vector2(box.x - 3.0, box.y * 0.55)]), accent)
+				draw_circle(Vector2(box.x * 0.5, box.y * 0.42), 8.0, accent)
+				draw_circle(Vector2(box.x * 0.5, box.y * 0.42), 3.0, ink)
+			&"lines":
+				for row in 3:
+					var width: float = box.x if row != 1 else box.x * 0.65
+					_round(Rect2(0.0, 4.0 + float(row) * 7.0, width, 3.0), 1, accent)
+			&"calendar":
+				_round(Rect2(0.0, 2.0, box.x, box.y - 4.0), 4, accent)
+				draw_rect(Rect2(0.0, 7.0, box.x, 3.0), ink)
+				for row in 2:
+					for column in 3:
+						draw_rect(Rect2(4.0 + float(column) * 7.0,
+								13.0 + float(row) * 6.0, 4.0, 3.0), ink)
+			&"bell":
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(6.0, box.y - 9.0),
+					Vector2(8.0, 9.0),
+					Vector2(box.x - 8.0, 9.0),
+					Vector2(box.x - 6.0, box.y - 9.0)]), accent)
+				draw_rect(Rect2(4.0, box.y - 10.0, box.x - 8.0, 3.0), accent)
+				draw_circle(Vector2(box.x * 0.5, box.y - 4.0), 2.4, accent)
+
+	func _round(rect: Rect2, radius: int, colour: Color) -> void:
+		var style := StyleBoxFlat.new()
+		style.bg_color = colour
+		style.set_corner_radius_all(radius)
+		draw_style_box(style, rect)
+
+## Signal bars and a battery, the two things every status bar has. Drawn for the
+## same reason as the app icons.
+class StatusIcons extends Control:
+	func _draw() -> void:
+		var tint: Color = get_theme_color(&"status", &"Phone")
+		for bar in 3:
+			var height: float = 3.0 + float(bar) * 3.0
+			draw_rect(Rect2(Vector2(float(bar) * 4.0, 12.0 - height), Vector2(3.0, height)), tint)
+		draw_rect(Rect2(Vector2(18.0, 2.0), Vector2(16.0, 9.0)), tint, false, 1.2)
+		draw_rect(Rect2(Vector2(35.0, 4.5), Vector2(2.0, 4.0)), tint)
+		draw_rect(Rect2(Vector2(20.0, 4.0), Vector2(10.0, 5.0)), tint)

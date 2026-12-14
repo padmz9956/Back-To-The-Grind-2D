@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"filed_correctly"
+display_name = "Filed Correctly"
+description = "Two emails, one staple. Still unread, but now impossible to ignore."
+tint = Color(0.721569, 0.721569, 0.752941, 1)
+glyph = "*"
+grid_size = Vector2i(1, 1)
+max_stack = 1
+category = 3
+value = 0
+usable = false

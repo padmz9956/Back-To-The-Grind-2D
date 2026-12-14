@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"parking_ticket"
+display_name = "Parking Ticket"
+description = "The city's way of saying it noticed your car. It noticed hard."
+tint = Color(0.878431, 0.878431, 0.352941, 1)
+glyph = "P"
+grid_size = Vector2i(1, 1)
+max_stack = 10
+category = 3
+value = 50
+usable = false

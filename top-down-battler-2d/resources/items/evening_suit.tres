@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"evening_suit"
+display_name = "Evening Suit"
+description = "Darker and sharper, for evenings he does not have."
+tint = Color(0.36, 0.42, 0.62, 1)
+glyph = "E"
+grid_size = Vector2i(1, 1)
+max_stack = 1
+category = 2
+value = 9000
+usable = true
+key_item = true
+custom_data = {
+"outfit": "evening_suit"
+}

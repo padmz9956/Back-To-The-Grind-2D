@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/shopkeeper.gd" id="1_shop"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_shop"]
+size = Vector2(24, 24)
+
+[node name="Shopkeeper" type="CharacterBody2D"]
+script = ExtResource("1_shop")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+offset = Vector2(0, -32)
+scale = Vector2(0.96, 0.96)
+
+[node name="CollisionShape" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_shop")

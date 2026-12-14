@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"sensible_shoes"
+display_name = "Sensible Shoes"
+description = "Comfortable, quiet, and completely without ambition. Like you."
+tint = Color(0.419608, 0.352941, 0.270588, 1)
+glyph = "H"
+grid_size = Vector2i(2, 1)
+max_stack = 1
+category = 2
+value = 6000
+usable = false

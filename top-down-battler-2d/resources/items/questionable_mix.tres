@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/items/item_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_1"]
+script = ExtResource("2_effect")
+kind = 1
+amount = 30
+food = 30
+drink = 30
+message = "Two bad ideas make one great one. Recovered 30 HP."
+
+[resource]
+script = ExtResource("1_item")
+id = &"questionable_mix"
+display_name = "Questionable Mix"
+description = "Half coffee, half energy drink. Legally, still a beverage."
+tint = Color(0.662745, 0.831373, 0.352941, 1)
+glyph = "?"
+grid_size = Vector2i(1, 1)
+max_stack = 3
+category = 0
+value = 500
+usable = true
+effect = SubResource("Effect_1")

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"gym_card"
+display_name = "Gym Membership Card"
+description = "Unused since January. The gym has started sending cards of its own."
+tint = Color(0.478431, 0.831373, 0.752941, 1)
+glyph = "G"
+grid_size = Vector2i(1, 1)
+max_stack = 1
+category = 1
+value = 4000
+usable = false
+key_item = true

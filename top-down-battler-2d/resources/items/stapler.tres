@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"stapler"
+display_name = "Stapler"
+description = "Fully loaded. Has not stapled anything since the printer broke."
+tint = Color(0.541176, 0.541176, 0.580392, 1)
+glyph = "S"
+grid_size = Vector2i(2, 1)
+max_stack = 1
+category = 2
+value = 700
+usable = false

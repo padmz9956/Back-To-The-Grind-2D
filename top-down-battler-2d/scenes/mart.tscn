@@ -1,0 +1,37 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/mart.gd" id="1_mart"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Texture2D" path="res://assets/maps/mart.png" id="3_map"]
+[ext_resource type="Script" path="res://scripts/map_collision.gd" id="4_collision"]
+[ext_resource type="Texture2D" path="res://assets/maps/martMAGENTA.png" id="5_mask"]
+[ext_resource type="PackedScene" path="res://scenes/shopkeeper.tscn" id="6_shop"]
+[ext_resource type="PackedScene" path="res://scenes/dialogue_box.tscn" id="7_dialog"]
+
+[node name="Mart" type="Node2D"]
+script = ExtResource("1_mart")
+
+[node name="Background" type="ColorRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.18, 0.15, 0.13, 1)
+
+[node name="Map" type="Sprite2D" parent="."]
+texture_filter = 1
+texture = ExtResource("3_map")
+centered = false
+scale = Vector2(1.5, 1.5)
+
+[node name="Walls" type="StaticBody2D" parent="."]
+script = ExtResource("4_collision")
+mask = ExtResource("5_mask")
+map_scale = 1.5
+cell_px = 2
+
+[node name="Player" instance=ExtResource("2_player") parent="."]
+
+[node name="Shopkeeper" parent="." instance=ExtResource("6_shop")]
+position = Vector2(214, 376)
+shop_name = "MART"
+
+[node name="DialogueBox" instance=ExtResource("7_dialog") parent="."]

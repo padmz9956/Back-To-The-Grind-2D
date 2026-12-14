@@ -1,0 +1,13 @@
+# The reference pictures, clips and notes kept for the art. They are not part of
+# the game, and they would make the repository very large.
+reference/
+
+# Godot's own cache: rebuilt on first open, never hand-edited.
+top-down-battler-2d/.godot/
+
+# The packaged build made from this folder, not part of the source.
+top-down-battler-2d-updated-files.zip
+
+# Python leftovers from the art tools.
+__pycache__/
+*.pyc

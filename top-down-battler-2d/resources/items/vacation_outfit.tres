@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"vacation_outfit"
+display_name = "Vacation Outfit"
+description = "A loud shirt, shorts and sandals. The office can wait."
+tint = Color(0.24, 0.6, 0.68, 1)
+glyph = "V"
+grid_size = Vector2i(1, 1)
+max_stack = 1
+category = 2
+value = 12000
+usable = true
+key_item = true
+custom_data = {
+"outfit": "vacation_outfit"
+}

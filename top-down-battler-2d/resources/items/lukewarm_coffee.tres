@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/items/item_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_1"]
+script = ExtResource("2_effect")
+kind = 2
+amount = -15
+drink = 35
+message = "Caffeine at room temperature. Stress down 15. Standards down more."
+
+[resource]
+script = ExtResource("1_item")
+id = &"lukewarm_coffee"
+display_name = "Lukewarm Coffee"
+description = "It was hot at 8:15. It is 4:40. The mug has given up."
+tint = Color(0.607843, 0.419608, 0.270588, 1)
+glyph = "C"
+grid_size = Vector2i(1, 1)
+max_stack = 3
+category = 0
+value = 250
+usable = true
+effect = SubResource("Effect_1")

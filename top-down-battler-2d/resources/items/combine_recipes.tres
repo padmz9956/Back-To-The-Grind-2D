@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="CombineBook" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/combine_book.gd" id="1_book"]
+[ext_resource type="Script" path="res://scripts/items/combine_recipe.gd" id="2_recipe"]
+
+[sub_resource type="Resource" id="Recipe_1"]
+script = ExtResource("2_recipe")
+a = &"lukewarm_coffee"
+b = &"energy_drink"
+result = &"questionable_mix"
+result_quantity = 1
+flavor = "You have made a beverage that is legally a beverage."
+
+[sub_resource type="Resource" id="Recipe_2"]
+script = ExtResource("2_recipe")
+a = &"stale_donut"
+b = &"expired_coupon"
+result = &"donut_receipt"
+result_quantity = 1
+flavor = "Breakfast, but with paperwork. Somehow worse."
+
+[sub_resource type="Resource" id="Recipe_3"]
+script = ExtResource("2_recipe")
+a = &"unread_email"
+b = &"stapler"
+result = &"filed_correctly"
+result_quantity = 1
+flavor = "Stapled. Still unread. Filed, though."
+
+[sub_resource type="Resource" id="Recipe_4"]
+script = ExtResource("2_recipe")
+a = &"parking_ticket"
+b = &"expired_coupon"
+result = &"filed_correctly"
+result_quantity = 1
+flavor = "You have combined two useless pieces of paper into one useless piece of paper."
+
+[resource]
+script = ExtResource("1_book")
+recipes = [SubResource("Recipe_1"), SubResource("Recipe_2"), SubResource("Recipe_3"), SubResource("Recipe_4")]

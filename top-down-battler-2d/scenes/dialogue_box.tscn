@@ -1,0 +1,103 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/dialogue_box.gd" id="1_dialog"]
+[ext_resource type="Theme" path="res://resources/ui/retro_theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://scripts/ui/time_block.gd" id="6_timeblock"]
+
+[node name="DialogueBox" type="CanvasLayer"]
+layer = 10
+visible = false
+script = ExtResource("1_dialog")
+
+[node name="Root" type="Control" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="PortraitLeft" type="Sprite2D" parent="Root"]
+visible = false
+texture_filter = 1
+centered = false
+position = Vector2(97, 100)
+
+[node name="PortraitRight" type="Sprite2D" parent="Root"]
+visible = false
+texture_filter = 1
+centered = false
+position = Vector2(392, 100)
+
+[node name="Frame" type="Panel" parent="Root"]
+offset_left = 16.0
+offset_top = 258.0
+offset_right = 624.0
+offset_bottom = 472.0
+theme_type_variation = &"DialogueFrame"
+
+[node name="Inner" type="Panel" parent="Root/Frame"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 7.0
+offset_top = 7.0
+offset_right = -7.0
+offset_bottom = -7.0
+theme_type_variation = &"DialogueInner"
+
+[node name="TopName" type="Label" parent="Root/Frame/Inner"]
+offset_left = 22.0
+offset_top = 8.0
+offset_right = 472.0
+offset_bottom = 30.0
+theme_type_variation = &"DialogueSpeaker"
+text = ""
+
+[node name="TopRule" type="Panel" parent="Root/Frame/Inner"]
+offset_left = 22.0
+offset_top = 31.0
+offset_right = 122.0
+offset_bottom = 33.0
+theme_type_variation = &"DialogueRule"
+
+[node name="TopText" type="Label" parent="Root/Frame/Inner"]
+offset_left = 22.0
+offset_top = 37.0
+offset_right = 572.0
+offset_bottom = 83.0
+theme_type_variation = &"DialogueLine"
+text = ""
+autowrap_mode = 3
+max_lines_visible = 2
+
+[node name="BottomName" type="Label" parent="Root/Frame/Inner"]
+offset_left = 22.0
+offset_top = 92.0
+offset_right = 472.0
+offset_bottom = 114.0
+theme_type_variation = &"DialogueSpeaker"
+text = ""
+
+[node name="BottomRule" type="Panel" parent="Root/Frame/Inner"]
+offset_left = 22.0
+offset_top = 115.0
+offset_right = 102.0
+offset_bottom = 117.0
+theme_type_variation = &"DialogueRule"
+
+[node name="BottomText" type="Label" parent="Root/Frame/Inner"]
+offset_left = 22.0
+offset_top = 121.0
+offset_right = 572.0
+offset_bottom = 167.0
+theme_type_variation = &"DialogueLine"
+text = ""
+autowrap_mode = 3
+max_lines_visible = 2
+
+[node name="Arrow" type="Polygon2D" parent="Root/Frame/Inner"]
+position = Vector2(566, 172)
+polygon = PackedVector2Array(0, 0, 12, 8, 0, 16)
+
+[node name="TimeBlock" type="Node" parent="."]
+script = ExtResource("6_timeblock")
+reason = &"dialogue"
+mode = 1

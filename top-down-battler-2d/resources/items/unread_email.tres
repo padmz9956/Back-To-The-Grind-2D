@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"unread_email"
+display_name = "Unread Email Printout"
+description = "You have 1,204 of these. This one is printed, so it is official."
+tint = Color(0.909804, 0.894118, 0.847059, 1)
+glyph = "@"
+grid_size = Vector2i(1, 1)
+max_stack = 20
+category = 3
+value = 0
+usable = false
