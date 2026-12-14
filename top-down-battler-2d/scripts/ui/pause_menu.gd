@@ -28,6 +28,7 @@ extends CanvasLayer
 const OPTIONS_MENU := preload("res://scripts/ui/options_menu.gd")
 const INVENTORY_SCREEN := preload("res://scripts/ui/inventory_screen.gd")
 const SKILLS_SCREEN := preload("res://scripts/ui/skills_screen.gd")
+const MOVES_SCREEN := preload("res://scripts/ui/moves_screen.gd")
 const STATUS_SCREEN := preload("res://scripts/ui/status_screen.gd")
 const THEME := preload("res://resources/ui/retro_theme.tres")
 ## The one-menu rule: while a shop counter, an NPC's choices or a conversation
@@ -47,6 +48,7 @@ const OPTIONS: Array[Dictionary] = [
 	{"id": &"bag", "label": "BAG"},
 	{"id": &"status", "label": "STATUS"},
 	{"id": &"skills", "label": "SKILLS"},
+	{"id": &"moves", "label": "MOVES"},
 	{"id": &"save", "label": "SAVE"},
 	{"id": &"settings", "label": "SETTINGS"},
 	{"id": &"title", "label": "MAIN MENU"},
@@ -57,6 +59,10 @@ var _root: Control = null
 var _options: Control = null
 var _bag: Control = null
 var _skills: Control = null
+## The four equipped moves and the learned pool, as the MOVES window draws them.
+var _moves: Control = null
+## The row that opened the window on show, so closing it puts the focus back.
+var _screen_from: Button = null
 var _status: Control = null
 var _toast: Label = null
 var _arrow_labels: Array[Label] = []
@@ -130,17 +136,22 @@ func _build() -> void:
 
 	_bag = INVENTORY_SCREEN.new()
 	_bag.name = "Bag"
-	_bag.closed.connect(_on_bag_closed)
+	_bag.closed.connect(_on_screen_closed)
 	add_child(_bag)
 
 	_skills = SKILLS_SCREEN.new()
 	_skills.name = "Skills"
-	_skills.closed.connect(_on_skills_closed)
+	_skills.closed.connect(_on_screen_closed)
 	add_child(_skills)
+
+	_moves = MOVES_SCREEN.new()
+	_moves.name = "Moves"
+	_moves.closed.connect(_on_screen_closed)
+	add_child(_moves)
 
 	_status = STATUS_SCREEN.new()
 	_status.name = "Status"
-	_status.closed.connect(_on_status_closed)
+	_status.closed.connect(_on_screen_closed)
 	add_child(_status)
 
 	_chain_focus()
@@ -327,6 +338,8 @@ func _on_option_pressed(id: StringName) -> void:
 			open_status()
 		&"skills":
 			open_skills()
+		&"moves":
+			open_moves()
 		&"save":
 			_save()
 		&"settings":
@@ -337,50 +350,42 @@ func _on_option_pressed(id: StringName) -> void:
 			close()
 
 func open_bag() -> void:
-	if not _open:
-		return
-	# The menu steps back while the bag is up: two full-screen panels at once is
-	# a mess, and the bag is the one being used.
-	_root.visible = false
-	_bag.open()
-
-func _on_bag_closed() -> void:
-	if not _open:
-		return
-	_root.visible = true
-	_refresh_info()
-	_buttons[0].grab_focus()
+	_show_screen(_bag, &"bag")
 
 func open_skills() -> void:
-	if not _open:
-		return
-	# Like the bag: the menu steps back while a full-screen sheet is up, so two
-	# panels never share the screen.
-	_root.visible = false
-	_skills.open()
+	_show_screen(_skills, &"skills")
 
-func _on_skills_closed() -> void:
-	if not _open:
-		return
-	_root.visible = true
-	_refresh_info()
-	_buttons[0].grab_focus()
+func open_moves() -> void:
+	_show_screen(_moves, &"moves")
 
 func open_status() -> void:
+	_show_screen(_status, &"status")
+
+## ONE WAY IN AND ONE WAY BACK for every full-screen window: the menu steps
+## back while a window is up, and a closed window hands the focus to the row that
+## opened it, so a second press reopens it.
+func _show_screen(screen: Control, row_id: StringName) -> void:
 	if not _open:
 		return
-	# Like the bag and the skills: the menu steps back while a full-screen window
-	# is up, so two panels never share the screen.
 	_root.visible = false
-	_status.open()
+	_screen_from = _row_button(row_id)
+	screen.call("open")
 
-func _on_status_closed() -> void:
+func _on_screen_closed() -> void:
 	if not _open:
 		return
 	_root.visible = true
 	_refresh_info()
-	# Back on the row that opened it, so a second press reopens the window.
-	_buttons[1].grab_focus()
+	if _screen_from != null and is_instance_valid(_screen_from):
+		_screen_from.grab_focus()
+
+## The button a row id belongs to, asked of the one list that names them, so a
+## row added or moved cannot leave a handler pointing at its neighbour.
+func _row_button(row_id: StringName) -> Button:
+	for index in OPTIONS.size():
+		if StringName(OPTIONS[index]["id"]) == row_id:
+			return _buttons[index]
+	return null
 
 func open_options() -> void:
 	if not _open:

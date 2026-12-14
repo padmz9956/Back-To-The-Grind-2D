@@ -58,6 +58,13 @@ var _hint: CanvasLayer = null
 var _resume_frame: int = 0
 
 func _ready():
+	# A SEALED HOUSE PUTS HIM OUT. A save taken inside the house before the bill
+	# was foreclosed would otherwise let him sleep in a house he no longer has, so
+	# the check runs before anything else and hands him to the town doorstep.
+	if Bills.is_foreclosed():
+		Game.entry_point = TOWN_DOORSTEP
+		get_tree().change_scene_to_file("res://scenes/overworld.tscn")
+		return
 	Game.set_location("theodore_house")
 	show_area_name("Theodore's House")
 	# The computer's screen is built here rather than placed in the scene, the

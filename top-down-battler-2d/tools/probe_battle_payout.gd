@@ -44,6 +44,27 @@ func _ready() -> void:
 		return
 	_want("the battle scene opens", true)
 
+	# THE MOVE LIST: only the equipped moves are offered, and the focus line says
+	# what a move is worth before it is pressed.
+	var buttons: int = fight._ui._move_grid.get_child_count()
+	print("PROBE battle pay: %d move buttons for %d equipped" % [buttons, Game.equipped_moves().size()])
+	_want("the fight offers the equipped moves", buttons == Game.equipped_moves().size())
+	fight._ui.show_move_info("Kick")
+	print("PROBE battle pay: the move line reads '%s'" % fight._ui._message.text)
+	_want("the move line names the power and the chance", fight._ui._message.text.contains("HIT 85%"))
+
+	# A MISSED SWING costs the turn and does no damage.
+	var opponent_hp: int = int(fight.opponent_fighter.current_hp)
+	fight.select_player_move("Punch", 1.0)
+	await _wait_for_turn(fight)
+	_want("a missed move does no damage", int(fight.opponent_fighter.current_hp) == opponent_hp)
+	_want("a miss passes the turn on", fight.battle_active and not fight.turn_processing)
+
+	# A LANDED SWING moves the opponent's health down.
+	fight.select_player_move("Punch", 0.0)
+	await _wait_for_turn(fight)
+	_want("a landed move does damage", int(fight.opponent_fighter.current_hp) < opponent_hp)
+
 	# Win it outright: the victory path is the one a played fight takes.
 	fight.end_battle(true)
 	var waited: float = 0.0
@@ -62,6 +83,15 @@ func _ready() -> void:
 	_want("the fight is marked beaten", not Game.can_fight_enemy("Hoodlum"))
 
 	_finish()
+
+## Wait until the fight is back in the player's hands: a turn is over when the
+## opponent has answered and the command menu is up again.
+func _wait_for_turn(fight: Node) -> void:
+	var waited: float = 0.0
+	while waited < 12.0 and is_instance_valid(fight) \
+			and (not fight.battle_active or fight.turn_processing):
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
 
 func _finish() -> void:
 	print("PROBE ===== RESULT: %d failed %s =====" % [

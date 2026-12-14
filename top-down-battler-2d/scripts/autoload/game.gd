@@ -19,14 +19,23 @@ signal run_reset
 ## Attack, defense and max HP are not here: Stats owns them, because they grow
 ## with the sheet as well as with the level. One copy of each number means the
 ## battle, the status page and the skill screen cannot disagree.
+##
+## TWO MOVE LISTS: `known` is every move the hero has learned and never shrinks;
+## `moves` is the four the fight offers. A move is put away, never forgotten.
 const DEFAULT_PLAYER_STATS = {
 	"name": "Hero",
 	"level": 1,
 	"exp": 0,
 	"max_hp": 120,
 	"current_hp": 120,
+	"known": ["Punch", "Kick"],
 	"moves": ["Punch", "Kick"]
 }
+
+const MOVE_REGISTRY := preload("res://scripts/battle/move_registry.gd")
+
+## How many moves a fight offers. The learned pool is not capped.
+const MAX_MOVES: int = 4
 
 var current_location = "overworld"
 var player_position = Vector2(160, 160)
@@ -67,7 +76,105 @@ func bind_hero_to_party() -> void:
 		party.append(player_stats)
 	else:
 		party[0] = player_stats
+	# A load, a reset and the first frame all pass through here, so this is the
+	# one place the hero's moves are brought in line with his level.
+	sync_moves()
 	party_updated.emit()
+
+# --- Moves ---------------------------------------------------------------
+## Every move the hero has learned, in the order he learned them. A name this
+## build no longer has is skipped, so a save cannot offer a move that does not
+## exist.
+func known_moves() -> Array[String]:
+	var out: Array[String] = []
+	var raw: Variant = player_stats.get("known", [])
+	if raw is Array:
+		for name: Variant in raw:
+			var move_name: String = str(name)
+			if MOVE_REGISTRY.is_move(move_name) and not out.has(move_name):
+				out.append(move_name)
+	return out
+
+## True when the move has been learned, whether or not it is equipped.
+func knows_move(move_name: String) -> bool:
+	return known_moves().has(move_name)
+
+## The moves a fight offers: what is equipped, in slot order, never more than
+## MAX_MOVES, and only what he has learned.
+func equipped_moves() -> Array[String]:
+	var known: Array[String] = known_moves()
+	var out: Array[String] = []
+	var raw: Variant = player_stats.get("moves", [])
+	if raw is Array:
+		for name: Variant in raw:
+			var move_name: String = str(name)
+			if known.has(move_name) and not out.has(move_name) and out.size() < MAX_MOVES:
+				out.append(move_name)
+	return out
+
+## Put a learned move in the first free slot. False when it is not learned or
+## every slot is taken, so the caller can say which of the two it was.
+func equip_move(move_name: String) -> bool:
+	var equipped: Array[String] = equipped_moves()
+	if equipped.has(move_name) or equipped.size() >= MAX_MOVES:
+		return false
+	# The first free slot is the end of the list, so a first equip and a swap go
+	# through the same writer and the slots have one place that changes them.
+	return equip_move_in_slot(move_name, equipped.size())
+
+## Put a learned move in one slot, replacing what was there. The move it
+## replaces stays learned, so a swap costs nothing but the slot.
+func equip_move_in_slot(move_name: String, slot: int) -> bool:
+	if not knows_move(move_name) or slot < 0 or slot >= MAX_MOVES:
+		return false
+	var equipped: Array[String] = equipped_moves()
+	# One slot each: a move already equipped is moved, not copied.
+	equipped.erase(move_name)
+	if slot < equipped.size():
+		equipped[slot] = move_name
+	else:
+		equipped.append(move_name)
+	player_stats["moves"] = equipped
+	return true
+
+## Take a move out of the slots. The last one stays: a fighter with no move
+## cannot attack, and the fight would have nothing to offer.
+func unequip_move(move_name: String) -> bool:
+	var equipped: Array[String] = equipped_moves()
+	if not equipped.has(move_name) or equipped.size() <= 1:
+		return false
+	equipped.erase(move_name)
+	player_stats["moves"] = equipped
+	return true
+
+## Bring the hero's moves in line with his level and the table: learn what the
+## level allows, keep a name the build still has, hold the slots at MAX_MOVES and
+## make sure one move is ready. Safe to call at any time; it changes nothing when
+## everything already agrees.
+func sync_moves() -> void:
+	var level: int = int(player_stats.get("level", 1))
+	var known: Array[String] = known_moves()
+	for move_name in MOVE_REGISTRY.learned_for_level(level):
+		if not known.has(move_name):
+			known.append(move_name)
+	var equipped: Array[String] = equipped_moves()
+	# A hero with no move at all still has to be able to fight.
+	if known.is_empty():
+		known = MOVE_REGISTRY.learned_for_level(1)
+	if equipped.is_empty() and not known.is_empty():
+		equipped.append(known[0])
+	player_stats["known"] = known
+	player_stats["moves"] = equipped
+
+## A level may teach a move: it joins the pool, and a free slot takes it, so a
+## new move is ready to use without opening a menu. A move that arrives with all
+## four slots taken waits in the pool for the MOVES screen.
+func _learn_new_moves() -> void:
+	var before: Array[String] = known_moves()
+	sync_moves()
+	for move_name in known_moves():
+		if not before.has(move_name):
+			equip_move(move_name)
 
 func set_location(loc_name):
 	current_location = loc_name
@@ -184,6 +291,7 @@ func check_level_up() -> int:
 	if levels > 0:
 		if stats != null:
 			stats.grant_level_points(levels)
+		_learn_new_moves()
 		level_gained.emit(int(player_stats.level), levels)
 	return levels
 

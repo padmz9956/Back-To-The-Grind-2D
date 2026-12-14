@@ -35,6 +35,7 @@ func _ready() -> void:
 	_check_escalation()
 	_check_letter()
 	await _check_sealed_door()
+	await _check_house_inside()
 	await _check_payment()
 	_check_save_block()
 
@@ -112,6 +113,19 @@ func _check_sealed_door() -> void:
 		path = String(get_tree().current_scene.scene_file_path)
 	print("PROBE bill co: sealed door -> scene '%s'" % path)
 	_want("a sealed door does not open the house", not path.ends_with("theodore_house.tscn"))
+
+## A SAVE TAKEN INSIDE THE HOUSE: opening the house while it is sealed must put
+## him back on the town doorstep, not let him sleep in it.
+func _check_house_inside() -> void:
+	_want("the house is still sealed for this check", Bills.is_foreclosed())
+	get_tree().change_scene_to_file("res://scenes/theodore_house.tscn")
+	for _frame in 5:
+		await get_tree().process_frame
+	var path: String = ""
+	if get_tree().current_scene != null:
+		path = String(get_tree().current_scene.scene_file_path)
+	print("PROBE bill co: sealed house load -> scene '%s'" % path)
+	_want("a sealed house sends him outside", path.ends_with("overworld.tscn"))
 
 ## Paying everything owed clears the streak, the fee and the interest, and the
 ## door opens on the next step.

@@ -122,7 +122,9 @@ func start_battle(opponent_data):
 	battle_active = true
 	turn_processing = false
 
-	_ui.create_move_buttons(player_fighter.moves)
+	# THE FOUR HE HAS EQUIPPED: the fight never offers a fifth button. Game syncs
+	# the list on every bind, so it is never empty here.
+	_ui.create_move_buttons(Game.equipped_moves())
 	show_commands()
 
 func _say(text: String):
@@ -240,7 +242,10 @@ func use_bag_entry(entry: InventoryEntry) -> void:
 
 # --- Turns -------------------------------------------------------------------
 
-func select_player_move(move_name):
+## `forced_roll` is for a probe: a value of 0.0 or more replaces the die, so a
+## test can ask for a hit or a miss instead of waiting for one. The game passes
+## nothing and rolls.
+func select_player_move(move_name, forced_roll: float = -1.0):
 	if not _can_act():
 		return
 
@@ -250,6 +255,17 @@ func select_player_move(move_name):
 
 	_say(str(player_fighter.name) + " used " + move_name + "!")
 	await get_tree().create_timer(0.35).timeout
+
+	# POWER AGAINST CHANCE: a harder move misses more often. A miss costs the
+	# turn and says so, and the opponent still takes his answer.
+	var accuracy: float = MOVE_REGISTRY.accuracy_of(move_name)
+	var roll: float = randf() if forced_roll < 0.0 else forced_roll
+	if roll > accuracy:
+		_say(move_name + " missed!")
+		await get_tree().create_timer(1.1).timeout
+		if is_inside_tree() and battle_active:
+			opponent_turn()
+		return
 
 	_lunge(player_sprite, _player_home, HERO_LUNGE)
 	await get_tree().create_timer(LUNGE_IN).timeout
@@ -279,6 +295,16 @@ func opponent_turn():
 
 	_say(str(opponent_fighter.name) + " used " + selected_move + "!")
 	await get_tree().create_timer(0.35).timeout
+
+	# The enemy swings under the same rule, so accuracy is a choice for both
+	# sides and not a handicap the hero carries alone.
+	if randf() > MOVE_REGISTRY.accuracy_of(selected_move):
+		_say(str(opponent_fighter.name) + " missed!")
+		await get_tree().create_timer(0.8).timeout
+		if battle_active:
+			turn_processing = false
+			show_commands()
+		return
 
 	_lunge(opponent_sprite, _opponent_home, OPPONENT_LUNGE)
 	await get_tree().create_timer(LUNGE_IN).timeout

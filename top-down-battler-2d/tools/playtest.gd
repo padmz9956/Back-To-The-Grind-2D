@@ -838,16 +838,17 @@ func _test_mart_exit() -> void:
 
 ## The move table is the only place a power is written, and a name it does not
 ## hold still lands for the old default, so an opponent's unknown move is not a
-## crash or a zero.
+## crash or a zero. tools/probe_moves.gd owns the rest of the table: the hit
+## chances and the learned levels.
 func _test_move_table() -> void:
 	var registry = load("res://scripts/battle/move_registry.gd")
 	var powers: Array[int] = []
-	for move_name in ["Punch", "Kick", "Elbow Strike", "Headbutt", "Shoulder Barge"]:
+	for move_name in ["Punch", "Kick", "Elbow Strike", "Headbutt", "Haymaker", "Shoulder Barge"]:
 		powers.append(int(registry.power_of(move_name)))
-	print("PROBE moves: Punch, Kick, Elbow Strike, Headbutt, unknown -> %s" % str(powers))
-	if powers != [30, 40, 45, 50, 30]:
+	print("PROBE moves: Punch, Kick, Elbow Strike, Headbutt, Haymaker, unknown -> %s" % str(powers))
+	if powers != [30, 40, 46, 55, 65, 30]:
 		_fails += 1
-		print("PROBE moves *** want [30, 40, 45, 50, 30] ***")
+		print("PROBE moves *** want [30, 40, 46, 55, 65, 30] ***")
 
 ## The sheet end to end: a task pays XP, Intelligence raises it, a level hands
 ## out points, the skill screen spends one with a real press, and the numbers the

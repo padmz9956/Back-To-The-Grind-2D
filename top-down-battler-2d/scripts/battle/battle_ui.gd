@@ -29,6 +29,9 @@ signal title_requested
 ## command buttons.
 const FOCUS_GOLD: Color = Color(0.99, 0.9, 0.55)
 const INK: Color = Color(0.145, 0.141, 0.125)
+## A move's power and hit chance are printed by the message line, because the
+## move panel is 234 px wide and a name with its numbers does not fit in it.
+const MOVE_REGISTRY := preload("res://scripts/battle/move_registry.gd")
 
 var _opponent_name: Label = null
 var _opponent_level: Label = null
@@ -146,6 +149,7 @@ func is_menu_open() -> bool:
 # --- Rows ---------------------------------------------------------------
 
 ## One button per move the player's fighter can use, rebuilt for each fight.
+## The focus line says the numbers, so a name is never all a player gets.
 func create_move_buttons(moves) -> void:
 	for child in _move_grid.get_children():
 		_move_grid.remove_child(child)
@@ -154,7 +158,14 @@ func create_move_buttons(moves) -> void:
 	for move_name in moves:
 		var button := _menu_button(move_name)
 		button.pressed.connect(_choose_move.bind(move_name))
+		button.focus_entered.connect(show_move_info.bind(move_name))
+		button.mouse_entered.connect(button.grab_focus)
 		_move_grid.add_child(button)
+
+## The focused move's power and chance, in the one panel wide enough for it:
+## "KICK - POWER 40 - HIT 85%".
+func show_move_info(move_name) -> void:
+	say("%s - %s" % [String(move_name).to_upper(), MOVE_REGISTRY.summary(move_name)])
 
 ## One button per usable stack, rebuilt on every opening: an item used last turn
 ## may be gone, and a button must never point at a stale entry.
