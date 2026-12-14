@@ -65,6 +65,26 @@ func _check_rules() -> void:
 		_fails += 1
 		print("PROBE rules *** a shift is not one hour on the clock ***")
 
+	# THE DAY'S BUDGET: two shifts at the full rate, one at half, then shut. The
+	# cap is the number that keeps the desk from being the week's whole income.
+	var rates: PackedStringArray = []
+	for shift in [1, 2, 3, 4]:
+		rates.append("shift %d x%.2f" % [shift, JOB.shift_scale(shift)])
+	var half_pay: int = JOB.shift_cents(
+			[JOB.Result.PERFECT, JOB.Result.PERFECT, JOB.Result.PERFECT], JOB.HALF_PAY_SHIFT)
+	print("PROBE cap: %s, three clean stamps at the half shift %s, can work 2 %s, 3 %s" % [
+		", ".join(rates), Wallet.format(half_pay), str(JOB.can_work(2)), str(JOB.can_work(3))])
+	var full_shift: int = 3 * (JOB.PAY_PER_SHEET_CENTS + JOB.PERFECT_PAY_CENTS)
+	var cap_ok: bool = JOB.shift_scale(1) == 1.0 and JOB.shift_scale(2) == 1.0 \
+			and JOB.shift_scale(JOB.HALF_PAY_SHIFT) == JOB.HALF_PAY_SCALE \
+			and JOB.shift_scale(JOB.MAX_SHIFTS_PER_DAY + 1) == 0.0 \
+			and JOB.can_work(JOB.MAX_SHIFTS_PER_DAY - 1) \
+			and not JOB.can_work(JOB.MAX_SHIFTS_PER_DAY) \
+			and half_pay == roundi(float(full_shift) * JOB.HALF_PAY_SCALE)
+	if not cap_ok:
+		_fails += 1
+		print("PROBE cap *** the day is not two full shifts and one half pay ***")
+
 	# Office hours: 9 AM up to, but not including, 5 PM, Monday to Friday.
 	var hours: PackedStringArray = []
 	for hour in [3, 8, 9, 14, 16, 17, 22]:
@@ -207,7 +227,7 @@ func _check_desk() -> void:
 		await get_tree().process_frame
 		frames += 1
 
-	var paid: int = JOB.pay_for(screen._results)
+	var paid: int = JOB.shift_cents(screen._results, screen.shift_number)
 	var xp: int = JOB.xp_for(screen._results)
 	var money: int = Wallet.get_balance() - before_money
 	var minutes: int = GameClock.total_minutes() - before_minutes
@@ -246,6 +266,13 @@ func _check_desk() -> void:
 	if screen.visible or GameClock.is_time_blocked():
 		_fails += 1
 		print("PROBE desk *** the desk or the clock did not let go ***")
+
+	# The shift that was just paid is one of the day's three.
+	print("PROBE cap: shifts today %d of %d, flag day %s" % [
+		scene.shifts_today(), JOB.MAX_SHIFTS_PER_DAY, str(Game.flags.get(scene.SHIFT_DAY_FLAG))])
+	if scene.shifts_today() != 1:
+		_fails += 1
+		print("PROBE cap *** a paid shift did not count against the day ***")
 
 func _result_name(result: int) -> String:
 	match result:

@@ -75,24 +75,6 @@ static func bill_line() -> String:
 		return "BILLS PAID"
 	return Wallet.format(owed) + "   " + Bills.due_text()
 
-## THE FRIDAY PAY, as the bank app prints it: what lands, when, and how long the
-## wait is. Every number is asked of Wallet and the clock, so the page cannot
-## promise money the game does not pay.
-static func payday_line() -> String:
-	return "%s   %s %s   IN %s" % [
-		Wallet.format(Wallet.WEEKLY_PAY_CENTS),
-		String(GameClock.weekday_name(Wallet.PAYDAY_WEEKDAY)).to_upper(),
-		hour_text(Wallet.PAYDAY_HOUR),
-		_wait_text(int(Wallet.minutes_to_payday()))]
-
-## "5 DAYS", "3 H", "40 MIN": the wait in the longest unit that shows it.
-static func _wait_text(minutes: int) -> String:
-	if minutes >= 24 * 60:
-		return "%d DAYS" % (minutes / (24 * 60))
-	if minutes >= 60:
-		return "%d H" % (minutes / 60)
-	return "%d MIN" % maxi(minutes, 1)
-
 ## What is owed and when, in the words the bill letter and city hall both print.
 static func bill_status() -> PackedStringArray:
 	if int(Bills.owed_cents()) <= 0:

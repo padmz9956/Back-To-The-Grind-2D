@@ -72,7 +72,7 @@ func _ready() -> void:
 	_test_bills()
 	print("PROBE ===== WEEKLY BILL THROUGH A SAVE FILE =====")
 	_test_bills_save()
-	print("PROBE ===== PAYDAY =====")
+	print("PROBE ===== NO WEEKLY PAYDAY =====")
 	_test_payday()
 	print("PROBE ===== RESULT: %d failed checks =====" % _fails)
 	get_tree().quit()
@@ -1112,62 +1112,38 @@ func _test_bills() -> void:
 			_fails += 1
 			print("PROBE bills *** the phone's bills app did not pay ***")
 
-## PAYDAY: the week's pay goes out when the office shuts, on Friday at 5 PM, and
-## not on another day, another hour, or twice.
+## NO WEEKLY PAYDAY: the desk pays for stamped sheets and nothing else. Friday
+## at 5 PM, when the week used to pay out, must leave the wallet where it is, the
+## bank page must not promise a payday, and the money must still be the same a
+## day later.
 func _test_payday() -> void:
-	var job := preload("res://scripts/economy/stamp_job.gd")
-	print("PROBE payday: the desk shuts at %02d:00, the pay is set for %02d:00 on weekday %d" % [
-		job.CLOSE_HOUR, Wallet.PAYDAY_HOUR, Wallet.PAYDAY_WEEKDAY])
-	if Wallet.PAYDAY_HOUR != job.CLOSE_HOUR or Wallet.PAYDAY_WEEKDAY != GameClock.Weekday.FRIDAY:
-		_fails += 1
-		print("PROBE payday *** the pay is not set for the office's Friday closing ***")
-	# One minute before the desk's closing time, on the day asked for: nothing has
-	# gone out yet. The clock is put at the hour first, so only the day moves.
-	Wallet.set_balance(1000, &"probe")
-	GameClock.set_time(Wallet.PAYDAY_HOUR - 1, 59)
-	GameClock.advance_minutes(
-		posmod(int(GameClock.Weekday.THURSDAY) - int(GameClock.weekday), 7) * 24 * 60)
-	GameClock.advance_minutes(1)
-	print("PROBE payday: Thursday %s, wallet %d" % [GameClock.clock_text(), Wallet.get_balance()])
-	if Wallet.get_balance() != 1000:
-		_fails += 1
-		print("PROBE payday *** Thursday closing paid the week ***")
-
-	# Friday, one minute before closing. The next minute is 5 PM and pays the week.
-	GameClock.set_time(Wallet.PAYDAY_HOUR - 1, 59)
-	GameClock.advance_minutes(
-		posmod(int(GameClock.Weekday.FRIDAY) - int(GameClock.weekday), 7) * 24 * 60)
-	# The bank page names the pay before it lands: what, when and how long.
-	var run := preload("res://scripts/ui/run_copy.gd")
-	var line: String = run.payday_line()
 	var phone: Node = get_node_or_null("/root/Phone")
-	var shown: bool = false
+	var promised: bool = false
 	if phone != null:
 		phone._on_row(&"app:bank")
 		for label in phone._list.find_children("*", "Label", true, false):
-			if String(label.text) == line:
-				shown = true
-	print("PROBE payday: the bank says '%s', %d minute(s) to go, on the phone %s" % [
-		line, Wallet.minutes_to_payday(), str(shown)])
-	if Wallet.minutes_to_payday() != 1 or not line.contains(Wallet.format(Wallet.WEEKLY_PAY_CENTS)) \
-			or not line.contains("FRI") or not shown:
-		_fails += 1
-		print("PROBE payday *** the bank does not say when the pay lands ***")
-	var before: int = Wallet.get_balance()
-	GameClock.advance_minutes(1)
-	var paid: int = Wallet.get_balance() - before
-	print("PROBE payday: Friday %s, wallet %d, paid %s" % [
-		GameClock.clock_text(), Wallet.get_balance(), Wallet.format(paid)])
-	if GameClock.hour != Wallet.PAYDAY_HOUR or paid != Wallet.WEEKLY_PAY_CENTS:
-		_fails += 1
-		print("PROBE payday *** closing did not pay the week once ***")
+			if String(label.text).to_upper().contains("PAYDAY"):
+				promised = true
 
-	# A day later it is Saturday: the same week is not paid again.
+	# One minute before the office shuts on Friday: the next minute is 5 PM, the
+	# hour the salary used to land.
+	Wallet.set_balance(1000, &"probe")
+	GameClock.set_time(16, 59)
+	GameClock.advance_minutes(
+		posmod(int(GameClock.Weekday.FRIDAY) - int(GameClock.weekday), 7) * 24 * 60)
+	GameClock.advance_minutes(1)
+	print("PROBE payday: Friday %s, wallet %d, bank promises a payday %s" % [
+		GameClock.clock_text(), Wallet.get_balance(), str(promised)])
+	if GameClock.hour != 17 or Wallet.get_balance() != 1000 or promised:
+		_fails += 1
+		print("PROBE payday *** the week was paid without a shift ***")
+
+	# A day later it is Saturday, and still nothing has arrived.
 	GameClock.advance_minutes(24 * 60)
 	print("PROBE payday: a day later %s, wallet %d" % [GameClock.clock_text(), Wallet.get_balance()])
-	if Wallet.get_balance() != before + Wallet.WEEKLY_PAY_CENTS:
+	if Wallet.get_balance() != 1000:
 		_fails += 1
-		print("PROBE payday *** the pay went out more than once ***")
+		print("PROBE payday *** money arrived with no work ***")
 
 ## The bill through a real file, not just save_data() and load_data() in memory.
 ## Miss one deadline, so the late state is part of the save, write the file and

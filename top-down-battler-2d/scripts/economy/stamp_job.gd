@@ -15,8 +15,9 @@ const SHEETS: int = 3
 const MINUTES_PER_SHIFT: int = 60
 
 ## Money and XP a sheet pays when the stamp lands in the band at all, and the
-## extra for the smaller band in its middle. Three clean stamps pay $75, which
-## puts a week's $500 bill about seven shifts away.
+## extra for the smaller band in its middle. Three clean stamps pay $75 at the
+## full rate. The week's money comes from turning up on several days, not from
+## one long one: see the day's budget below.
 const PAY_PER_SHEET_CENTS: int = 1800
 const XP_PER_SHEET: int = 10
 const PERFECT_PAY_CENTS: int = 700
@@ -36,6 +37,16 @@ const LAST_START_HOUR: int = CLOSE_HOUR - MINUTES_PER_SHIFT / 60
 ## Monday to Friday, in GameClock.Weekday numbers (Monday is 0, Sunday is 6). A
 ## list rather than a range, so a desk that opens on a Saturday is one entry.
 const OPEN_DAYS: Array[int] = [0, 1, 2, 3, 4]
+
+## THE DAY'S BUDGET: two shifts at the full rate, then one more at half, then the
+## desk shuts. The office day offers eight start hours, so without this a player
+## could sell the whole week to the desk before lunch and the $500 bill would
+## never press on him.
+const MAX_SHIFTS_PER_DAY: int = 3
+## The shift of the day that is paid at the reduced rate: the last one.
+const HALF_PAY_SHIFT: int = 3
+## What that last shift pays, as a share of a sheet's full rate.
+const HALF_PAY_SCALE: float = 0.5
 
 ## The band the stamp must land in, and the bullseye inside it, as a fraction of
 ## the bar's length.
@@ -106,6 +117,29 @@ static func pay_for(results: Array[int]) -> int:
 		elif result == Result.PERFECT:
 			cents += PAY_PER_SHEET_CENTS + PERFECT_PAY_CENTS
 	return cents
+
+## What share of a sheet's full rate shift `shift_number` gets, counting the
+## day's first as 1: full for the first two, half for the third, nothing after
+## the budget. This is the only place the half-pay rule is written.
+static func shift_scale(shift_number: int) -> float:
+	if shift_number <= 0:
+		return 0.0
+	if shift_number < HALF_PAY_SHIFT:
+		return 1.0
+	if shift_number == HALF_PAY_SHIFT:
+		return HALF_PAY_SCALE
+	return 0.0
+
+## True while another shift can start today, `shifts_done` being the ones already
+## worked on this clock day. The desk asks this before it opens.
+static func can_work(shifts_done: int) -> bool:
+	return shifts_done >= 0 and shifts_done < MAX_SHIFTS_PER_DAY
+
+## The cents a shift actually pays: pay_for() for its sheets, times the shift's
+## share of the day's rate. The screen and a probe both count the money here, so
+## a half-pay shift cannot be paid as a full one.
+static func shift_cents(results: Array[int], shift_number: int) -> int:
+	return roundi(float(pay_for(results)) * shift_scale(shift_number))
 
 ## The XP a shift's sheets are worth, before the sheet's Intelligence bonus:
 ## Game.gain_exp applies that, so this stays the base number.

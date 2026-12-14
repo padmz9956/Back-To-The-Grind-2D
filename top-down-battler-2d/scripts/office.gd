@@ -36,6 +36,13 @@ const STAMP_DESK := Vector2(586, 443)
 ## How near that spot the hero must stand to take a shift.
 const STAMP_RANGE: float = 55.0
 
+## THE DAY'S SHIFTS are counted in Game.flags, under the clock's own day, so a
+## save carries the count, the flags clear it on a new run, and no new save block
+## is needed for one integer. Two keys and never more: the day the count belongs
+## to, and how many shifts that day holds.
+const SHIFT_DAY_FLAG: String = "shift_day"
+const SHIFT_COUNT_FLAG: String = "shift_count"
+
 var _stamp_screen: Control = null
 ## The frame the hero may act on again. The press that left the desk also
 ## arrives here as a fresh "interact", and without this it would open the desk
@@ -73,19 +80,42 @@ func _process(_delta) -> void:
 	if player.global_position.y >= _map_row_y(FLOOR_EDGE_MAP_Y):
 		_go_to_city(CITY_DOORSTEP)
 
-## Open the desk in office hours. Outside them the banner says when it opens,
-## so the hero is not left pressing a desk that does nothing.
+## How many shifts he has already worked on the clock's day. A count stamped
+## with a different day reads as none, so the budget refills at midnight without
+## anything having to listen for it.
+func shifts_today() -> int:
+	if int(Game.flags.get(SHIFT_DAY_FLAG, -1)) != int(GameClock.day):
+		return 0
+	return int(Game.flags.get(SHIFT_COUNT_FLAG, 0))
+
+func _record_shift() -> void:
+	Game.set_flag(SHIFT_DAY_FLAG, int(GameClock.day))
+	Game.set_flag(SHIFT_COUNT_FLAG, shifts_today() + 1)
+
+## Open the desk in office hours, while the day's budget lasts. Outside them, or
+## after the last shift, the banner says why, so the hero is not left pressing a
+## desk that does nothing.
 func _take_shift() -> void:
-	if STAMP_JOB.is_open(GameClock.hour, GameClock.minute, GameClock.weekday):
-		_stamp_screen.open()
-	elif _level_title != null:
-		# The banner reads the job's own last start time, so the sign says why a
-		# shift cannot begin and cannot fall behind a change to the hours.
-		_level_title.show_name(
-				"DESK SHUT . LAST SHIFT %s . MON TO FRI" % STAMP_JOB.last_start_text().to_upper())
+	if not STAMP_JOB.is_open(GameClock.hour, GameClock.minute, GameClock.weekday):
+		if _level_title != null:
+			# The banner reads the job's own last start time, so the sign says why a
+			# shift cannot begin and cannot fall behind a change to the hours.
+			_level_title.show_name(
+					"DESK SHUT . LAST SHIFT %s . MON TO FRI" % STAMP_JOB.last_start_text().to_upper())
+		return
+	var done: int = shifts_today()
+	if not STAMP_JOB.can_work(done):
+		if _level_title != null:
+			_level_title.show_name("QUOTA MET . DESK SHUT UNTIL 9 AM")
+		return
+	_stamp_screen.open(done + 1)
 
 func _at_stamp_desk() -> bool:
 	return player.global_position.distance_to(_map_to_world(STAMP_DESK)) <= STAMP_RANGE
 
 func _on_stamp_closed() -> void:
+	# Only a paid shift is one of the day's three: walking out before the first
+	# stamp pays nothing and uses none of the budget.
+	if _stamp_screen.was_paid():
+		_record_shift()
 	_resume_frame = Engine.get_process_frames() + 1

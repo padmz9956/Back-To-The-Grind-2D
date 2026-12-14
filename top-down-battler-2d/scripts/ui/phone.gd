@@ -469,8 +469,12 @@ func _build_mail() -> void:
 ## has its own app, so the money and the debt are not two buttons on one page.
 func _build_bank() -> void:
 	_add_card("BALANCE", Wallet.money_text())
-	# The week's pay before it lands, so the player can plan the week around Friday.
-	_add_card("PAYDAY", RUN.payday_line())
+	# There is no salary any more: the desk pays for stamps, so the page says what
+	# the work is worth and what the last shift actually paid, instead of a payday
+	# to wait for.
+	_add_card("PAY", "PER SHIFT. NO STAMP, NO PAY.")
+	var last: Dictionary = RUN.last_entry(&"stamp_pay")
+	_add_card("LAST SHIFT", "NONE YET" if last.is_empty() else Wallet.format(int(last["amount"])))
 	var recent: Array[Dictionary] = Wallet.get_transactions(3)
 	if recent.is_empty():
 		return
@@ -866,7 +870,7 @@ func _bill_lines() -> Array[Dictionary]:
 	var weeks: int = int(Bills.late_weeks())
 	if weeks > 0:
 		lines.append({"mine": false, "text": "%s unpaid. It grows every Sunday." % RUN.count(weeks, "week")})
-	lines.append({"mine": true, "text": "I get paid on Friday. It goes out then."})
+	lines.append({"mine": true, "text": "I get paid when I work. So I'll work."})
 	return lines
 
 func _shift_preview() -> String:

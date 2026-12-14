@@ -42,15 +42,20 @@ const PORTRAIT := preload("res://assets/sprites/shop_owner_portrait.png")
 ## ItemData resources so a .tres can be moved and the shop still finds it, and so
 ## a save that outlives an item simply loses that row.
 ##
-## WHAT THE COUNTER SELLS: four things to eat, drink and stay dry, the briefcase
-## that grows the bag, and the two spare suits, so every outfit has a shop path.
-## Seven rows fit the counter's window whole, so nothing a shop really sells sits
-## below a scroll. The bag tests' items (the stapler and the rest) keep their files
+## WHAT THE COUNTER SELLS: things to eat, drink and stay dry, the briefcase that
+## grows the bag, and the two spare suits, so every outfit has a shop path. Seven
+## rows show at once and the rest scroll, so the eighth is one press away rather
+## than lost. The bag tests' items (the stapler and the rest) keep their files
 ## and are not for sale.
+##
+## THE TUPPERWARE IS THE CHEAP FOOD: 55 food points for $2.00, against 25 for the
+## $1.50 donut. Without it on the shelf a week of food cost more than a third of
+## the rent, which left the desk no room to be the weekly job.
 ## A real stock list replaces this one on the node.
 @export var stock: Array[StringName] = [
 	&"lukewarm_coffee",
 	&"stale_donut",
+	&"tupperware",
 	&"energy_drink",
 	&"umbrella",
 	&"bigger_briefcase",

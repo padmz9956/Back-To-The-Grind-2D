@@ -11,3 +11,10 @@ top-down-battler-2d-updated-files.zip
 # Python leftovers from the art tools.
 __pycache__/
 *.pyc
+
+# The Godot editor binary and test logs used in the cloud workspace.
+.bin/
+.tmp/
+
+# A single art reference picture kept outside the game folder.
+OfficeInterior.jpeg

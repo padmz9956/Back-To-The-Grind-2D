@@ -4,9 +4,10 @@ extends Control
 ## bar, and the wage, the XP and the hour the shift pays at the end.
 ##
 ## WHY THE RULES ARE NOT HERE: scripts/economy/stamp_job.gd owns the band, the
-## judge and the pay, so a probe can play a shift and count the money with no
-## window open. This file shows what that script decides and moves the money
-## through Wallet, Game and GameClock, the three places the game keeps them.
+## judge, the day's three shifts and the pay, so a probe can play a shift and
+## count the money with no window open. This file shows what that script decides,
+## says which of the day's shifts this one is, and moves the money through
+## Wallet, Game and GameClock, the three places the game keeps them.
 ##
 ## STYLE: every colour and font comes from resources/ui/retro_theme.tres, like
 ## the counter, the machine and the pause menu. The bar draws itself with the
@@ -45,6 +46,11 @@ var _live: bool = false
 ## True once the shift is paid: the only other time the desk lets the player out.
 var _paid: bool = false
 var _results: Array[int] = []
+
+## Which of the day's shifts this one is, counting the first as 1. The office
+## hands it in from its own count, and the job's table turns the third into half
+## pay, so the same screen serves all three without knowing the rule itself.
+var shift_number: int = 1
 
 ## The XP the last shift's sheets were paid, after the sheet's Intelligence bonus.
 ## Game.gain_exp decides it, so nothing else can count a different number.
@@ -177,9 +183,10 @@ func _button(button_name: String, text: String, width: float) -> Button:
 
 # --- Opening and closing ------------------------------------------------
 
-func open() -> void:
+func open(shift_number_now: int = 1) -> void:
 	if visible:
 		return
+	shift_number = shift_number_now
 	_paid = false
 	last_xp = 0
 	_results.clear()
@@ -200,6 +207,12 @@ func close() -> void:
 	UI_MODAL.release(self)
 	closed.emit()
 
+## True when the last shift was stamped and paid. The office asks it before it
+## counts the shift against the day, so leaving before the first stamp costs
+## nothing and uses none of the day's budget.
+func was_paid() -> bool:
+	return _paid
+
 # --- One sheet ----------------------------------------------------------
 
 func _start_sheet() -> void:
@@ -208,11 +221,19 @@ func _start_sheet() -> void:
 	_direction = 1.0
 	_bar.set_marker(_marker)
 	_live = true
-	_sheet_label.text = "SHEET %d OF %d . STAMP IT ON THE MARK" % [
-		_results.size() + 1, JOB.SHEETS]
+	_sheet_label.text = _sheet_text()
 	_toast.text = ""
 	_stamp_button.disabled = false
 	_stamp_button.grab_focus.call_deferred()
+
+## "SHEET 1/3 . SHIFT 2/3", and "HALF PAY" once the day's rate drops. Kept short
+## on purpose: the line is 11 px on a 320 px panel.
+func _sheet_text() -> String:
+	var text: String = "SHEET %d/%d . SHIFT %d/%d" % [
+		mini(_results.size() + 1, JOB.SHEETS), JOB.SHEETS, shift_number, JOB.MAX_SHIFTS_PER_DAY]
+	if JOB.shift_scale(shift_number) < 1.0:
+		text += " . HALF PAY"
+	return text
 
 func _on_stamp() -> void:
 	if not visible or not _live:
@@ -238,8 +259,13 @@ func _on_stamp() -> void:
 ## Intelligence bonus lives there), and the hour on the clock. The hour passes
 ## after the pay is counted, so a bill that comes due during it is charged to a
 ## shift that has already been paid for.
+##
+## THE DAY'S RATE: the third shift of the day is paid at half, and the job's
+## shift_cents() is the one place that is decided. The XP is not cut with it: the
+## sheets were stamped, and the level is what makes a shift worth taking late.
 func _finish() -> void:
-	var cents: int = JOB.pay_for(_results)
+	var cents: int = JOB.shift_cents(_results, shift_number)
+	var half_pay: bool = JOB.shift_scale(shift_number) < 1.0
 	var base_xp: int = JOB.xp_for(_results)
 	if cents > 0:
 		Wallet.add(cents, &"stamp_pay")
@@ -249,8 +275,8 @@ func _finish() -> void:
 	GameClock.advance_minutes(JOB.MINUTES_PER_SHIFT)
 	_paid = true
 	_sheet_label.text = "SHIFT DONE"
-	_toast.text = "%s . %d XP . %d MIN ON THE CLOCK" % [
-		Wallet.format(cents), last_xp, JOB.MINUTES_PER_SHIFT]
+	_toast.text = "%s%s . %d XP . %d MIN ON THE CLOCK" % [
+		Wallet.format(cents), " (HALF)" if half_pay else "", last_xp, JOB.MINUTES_PER_SHIFT]
 	_stamp_button.disabled = true
 	_leave_button.grab_focus.call_deferred()
 	UiSound.play(UiSound.SELECT)

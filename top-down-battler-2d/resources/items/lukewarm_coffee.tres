@@ -20,6 +20,6 @@ glyph = "C"
 grid_size = Vector2i(1, 1)
 max_stack = 3
 category = 0
-value = 250
+value = 150
 usable = true
 effect = SubResource("Effect_1")

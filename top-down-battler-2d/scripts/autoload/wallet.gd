@@ -7,14 +7,13 @@ extends Node
 ## dollars in a float drifts by a cent after enough interest charges and sales.
 ## `format()` is the only place the number turns into "$12.34" text.
 ##
-## Autoloaded as `Wallet`, after `GameClock` (it schedules interest, minimum
-## payments and paychecks on it) and after `Game`.
+## Autoloaded as `Wallet`, after `GameClock` (it schedules interest and minimum
+## payments on it) and after `Game`.
 ##
 ## QUICK USE
-##     Wallet.add(2500, &"paycheck")                # 25.00 in
+##     Wallet.add(2500, &"stamp_pay")               # 25.00 in
 ##     if Wallet.spend(350, &"coffee"): ...         # 3.50 out, or refused
 ##     Wallet.money_text()                          # "$1,234.56" / "$1,234"
-##     Wallet.schedule_salary(120000)               # 1,200.00 every Friday 5 PM
 ##
 ## A failed spend emits `purchase_failed` and changes nothing. With
 ## `debt_allowed` on, a spend that runs past the balance moves the shortfall
@@ -40,9 +39,9 @@ const CENTS_PER_DOLLAR: int = 100
 ## The statement keeps the newest entries and drops the oldest: a save file
 ## should not grow forever, and a bank statement screen only shows a page.
 const MAX_TRANSACTIONS: int = 500
-## $100 on a new run: enough for a few days of food and a stamp shift's pay
-## behind it, not enough to pay the $500 rent bill without working.
-const STARTING_BALANCE_CENTS: int = 10000
+## $150 on a new run: about two days of food and a shift's pay behind it, not
+## enough to pay the $500 bill without working.
+const STARTING_BALANCE_CENTS: int = 15000
 
 const DAILY: StringName = &"daily"
 const WEEKLY: StringName = &"weekly"
@@ -84,7 +83,6 @@ func _ready() -> void:
 		game.run_reset.connect(reset_wallet)
 
 	_schedule_debt()
-	schedule_payday()
 
 # --- Reading ------------------------------------------------------------
 ## Balance in cents; 1234 is $12.34.
@@ -270,66 +268,11 @@ func _clock() -> Node:
 	return get_node_or_null("/root/GameClock")
 
 # --- Payday -------------------------------------------------------------
-## THE WEEK'S PAY GOES OUT WHEN THE OFFICE SHUTS: every Friday at 5 PM, which is
-## the stamp desk's closing hour (StampJob.CLOSE_HOUR). One place for the day, the
-## hour and the amount, so the payday and the shut sign cannot drift apart; the
-## play test ties PAYDAY_HOUR to the desk's own closing hour.
-const PAYDAY_WEEKDAY: int = GameClock.Weekday.FRIDAY
-const PAYDAY_HOUR: int = 17
-## Five shifts of three clean sheets, the week at the desk.
-const WEEKLY_PAY_CENTS: int = 37500
-
-## Put the week's pay on the clock. Called at start-up, and safe to call again:
-## the same id replaces the earlier schedule, so a Friday is never paid twice.
-## The clock replays every minute of a shift or a sleep, so no Friday slips by.
-func schedule_payday() -> void:
-	schedule_salary(WEEKLY_PAY_CENTS)
-
-## A recurring paycheck, paid by the clock. Defaults to every Friday at 5 PM.
-## `weekday` is GameClock.Weekday (0 = Monday .. 6 = Sunday).
-##
-## Scheduling again with the same `reason` replaces the earlier paycheck rather
-## than paying twice, so a job change can just call this again.
-func schedule_salary(amount_cents: int, weekday: int = PAYDAY_WEEKDAY,
-		hour_value: int = PAYDAY_HOUR, minute_value: int = 0,
-		reason: StringName = &"paycheck") -> StringName:
-	var clock = _clock()
-	if clock == null:
-		push_warning("Wallet.schedule_salary: GameClock is missing; no paycheck will be paid.")
-		return &""
-	if amount_cents <= 0:
-		push_warning("Wallet.schedule_salary: the amount must be positive.")
-		return &""
-
-	var id: StringName = StringName("salary_%s" % reason)
-	clock.schedule(hour_value, minute_value, _on_paycheck, {
-		"id": id,
-		"weekdays": [wrapi(weekday, 0, 7)],
-		"payload": {"amount": amount_cents, "reason": reason},
-	})
-	return id
-
-func cancel_salary(id: StringName) -> bool:
-	var clock = _clock()
-	if clock == null:
-		return false
-	return bool(clock.cancel_schedule(id))
-
-func _on_paycheck(payload: Dictionary) -> void:
-	add(int(payload.get("amount", 0)), StringName(payload.get("reason", "paycheck")))
-
-## Minutes until the next Friday 5 PM pay, from the clock's own count, so the bank
-## page can say how long the wait is. The hour already past means next week's.
-func minutes_to_payday() -> int:
-	var clock: Node = _clock()
-	if clock == null:
-		return 0
-	var now: int = int(clock.total_minutes())
-	var days_ahead: int = posmod(PAYDAY_WEEKDAY - int(clock.weekday), 7)
-	var target: int = now - int(clock.minute_of_day()) + days_ahead * 24 * 60 + PAYDAY_HOUR * 60
-	if target <= now:
-		target += 7 * 24 * 60
-	return target - now
+## THERE IS NO SALARY. The desk pays for stamped sheets and nothing else, so a
+## player who does not work earns nothing, and the week's money is the sum of
+## the shifts he actually takes (StampJob.shift_cents). A job that one day pays
+## a retainer can schedule one on GameClock from wherever that job lives; it does
+## not belong on the money system.
 
 # --- Display ------------------------------------------------------------
 func set_show_cents(on: bool) -> void:
