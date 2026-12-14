@@ -36,9 +36,9 @@ const MODE_SELL: StringName = &"sell"
 
 const PANEL_WIDTH: float = 330.0
 const ROW_HEIGHT: int = 28
-## Rows shown before the list scrolls: seven keeps the whole panel well under 480
-## tall with the header and the BACK button, and holds the whole MART list.
-const VISIBLE_ROWS: int = 7
+## Rows shown before the list scrolls: eight holds the whole MART list, and
+## keeps the whole panel well under 480 tall with the header and the BACK button.
+const VISIBLE_ROWS: int = 8
 ## What he charges for an item that is worth nothing of its own, so a row can
 ## never be pressed for free.
 const FLOOR_PRICE_CENTS: int = 100
