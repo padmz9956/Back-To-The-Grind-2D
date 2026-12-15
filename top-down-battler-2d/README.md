@@ -181,11 +181,20 @@ fountain in the city street. Bring it back and Takeda pays **$40**.
 ## Sound
 
 The title screen plays `assets/audio/MainMenuMusic.wav` on its own menu player.
-Gameplay music is the `Music` autoload: `assets/audio/andorios-arcade_music.mp3`
-loops through every scene except the title screen, keeps playing across area
-changes and while a menu pauses the game, and stops when the title comes back.
-Both follow the options screen's MASTER VOLUME slider. `Music` plays 6 dB under
-the full level (`MUSIC_DB` in `scripts/autoload/music.gd`).
+Gameplay music is the `Music` autoload. It keeps one song playing through every
+scene except the title screen, across area changes and while a menu pauses the
+game, and stops when the title comes back. Both follow the options screen's
+MASTER VOLUME slider. `Music` plays 6 dB under the full level (`MUSIC_DB` in
+`scripts/autoload/music.gd`).
+
+Each area can play its own track. The table is `AREA_TRACKS` in
+`scripts/autoload/music.gd`: one row per scene for the town, the city street,
+the mart, the casino and battles. An empty row, or a scene with no row (the
+office, the house, the opening scene), plays `DEFAULT_TRACK`, which is
+`assets/audio/andorios-arcade_music.mp3` today. Going to an area with the same
+track keeps it playing without a restart; a row with a different track switches
+when that area opens. A missing file falls back to the default track with a
+warning. Looping is set for mp3, ogg and wav files.
 
 ## The phone and the computer
 
@@ -282,9 +291,15 @@ and list it for sale.
 cannot be sold or dropped, and place a `WorldPickup` in the area's scene with its
 `item_id` and a fixed `pickup_id`.
 
-**Music:** put the file in `assets/audio/` and point `TRACK_PATH` in
-`scripts/autoload/music.gd` at it. The title theme lives on
-`scenes/main_menu.tscn`, so it never overlaps the gameplay song.
+**Music:** put the track in `assets/audio/` (mp3, ogg or wav) and write its path
+in that area's row of `AREA_TRACKS` in `scripts/autoload/music.gd`:
+
+```gdscript
+"res://scenes/overworld.tscn": "res://assets/audio/town_theme.mp3",
+```
+
+An empty row or an unlisted scene plays `DEFAULT_TRACK`. The title theme lives
+on `scenes/main_menu.tscn`, so it never overlaps the gameplay song.
 
 ## Tests
 
