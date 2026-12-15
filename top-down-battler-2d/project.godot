@@ -32,6 +32,7 @@ SceneManager="*res://scripts/scene_manager.gd"
 Settings="*res://scripts/autoload/settings.gd"
 PauseMenu="*res://scripts/ui/pause_menu.gd"
 Phone="*res://scripts/ui/phone.gd"
+Music="*res://scripts/autoload/music.gd"
 
 [display]
 

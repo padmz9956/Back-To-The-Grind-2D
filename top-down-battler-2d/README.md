@@ -178,6 +178,15 @@ fountain in the city street. Bring it back and Takeda pays **$40**.
   $40.00 and +5 goodwill with Takeda. He is talk-only and starts no fight.
 - The art comes from `tools/SamuraiNPC.png` through `tools/samurai_sprite.py`.
 
+## Sound
+
+The title screen plays `assets/audio/MainMenuMusic.wav` on its own menu player.
+Gameplay music is the `Music` autoload: `assets/audio/andorios-arcade_music.mp3`
+loops through every scene except the title screen, keeps playing across area
+changes and while a menu pauses the game, and stops when the title comes back.
+Both follow the options screen's MASTER VOLUME slider. `Music` plays 6 dB under
+the full level (`MUSIC_DB` in `scripts/autoload/music.gd`).
+
 ## The phone and the computer
 
 Press **C** for the phone. Every app reads live game state: the bank shows the
@@ -213,7 +222,7 @@ top-down-battler-2d/
 
 ## Autoloads
 
-Sixteen scripts run for the whole game, in this order:
+Seventeen scripts run for the whole game, in this order:
 
 1. **Game** - stats, moves, location, flags, the battle signals.
 2. **EventBus** - the one channel for events no system should own.
@@ -231,6 +240,7 @@ Sixteen scripts run for the whole game, in this order:
 14. **Settings** - keys, volume, fullscreen, time scale.
 15. **PauseMenu** - the menu, BAG, STATUS, SKILLS, MOVES, SAVE, SETTINGS.
 16. **Phone** - the phone and its apps.
+17. **Music** - the looping gameplay track; the title theme stays on its menu.
 
 ## Adding content
 
@@ -272,6 +282,10 @@ and list it for sale.
 cannot be sold or dropped, and place a `WorldPickup` in the area's scene with its
 `item_id` and a fixed `pickup_id`.
 
+**Music:** put the file in `assets/audio/` and point `TRACK_PATH` in
+`scripts/autoload/music.gd` at it. The title theme lives on
+`scenes/main_menu.tscn`, so it never overlaps the gameplay song.
+
 ## Tests
 
 `tools/` holds probes: small scenes that build the real systems, check the
@@ -288,7 +302,8 @@ cp ../.tmp/pg.bak project.godot && rm -f tools_probe.gd tools_probe.gd.uid
 
 `PROBE ===== RESULT: 0 failed checks =====` is a pass. `probe_moves`,
 `probe_battle_payout`, `probe_bill_company`, `probe_needs`, `probe_social`,
-`probe_samurai` and `playtest` cover the systems this document describes.
+`probe_samurai`, `probe_music` and `playtest` cover the systems this document
+describes.
 
 ## Technical notes
 

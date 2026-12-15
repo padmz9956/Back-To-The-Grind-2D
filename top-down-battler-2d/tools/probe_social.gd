@@ -37,6 +37,14 @@ func _ready() -> void:
 	await _check_leave()
 	await _check_fight()
 	await _check_failure()
+	# The gameplay music played through these scenes: silence it, stop the autoload
+	# starting it again, and let the audio thread let the stream go before
+	# quitting, so the log stays clean.
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null:
+		music.set_process(false)
+		music.stop()
+		await get_tree().create_timer(0.4).timeout
 	print("PROBE ===== RESULT: %d failed %s =====" % [_failed, "check" if _failed == 1 else "checks"])
 	get_tree().quit()
 

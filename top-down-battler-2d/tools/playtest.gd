@@ -78,6 +78,14 @@ func _ready() -> void:
 	_test_bills_save()
 	print("PROBE ===== NO WEEKLY PAYDAY =====")
 	_test_payday()
+	# The gameplay music has been playing through these scenes: silence it, stop
+	# the autoload starting it again, and let the audio thread let the stream go
+	# before quitting, so the play test log stays clean.
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null:
+		music.set_process(false)
+		music.stop()
+		await get_tree().create_timer(0.4).timeout
 	print("PROBE ===== RESULT: %d failed checks =====" % _fails)
 	get_tree().quit()
 
