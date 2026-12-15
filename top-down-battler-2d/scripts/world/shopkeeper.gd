@@ -102,6 +102,16 @@ const SMALL_TALKS: Array = [
 	],
 ]
 
+## AFTER DARK he stops taking turns. One late set covers every late visit, said
+## while the clock is in its night stretch (21:00 to 04:59): at that hour the
+## joke is not which greeting comes next, it is that he is still here.
+const NIGHT_GREETING: Array = [
+	{"side": "right", "text": "\"It is late. The register is asleep. The door is a liar.\""},
+	{"side": "left", "text": "\"It let me in.\""},
+	{"side": "right", "text": "\"It lets everyone in. That is why we lose money.\""},
+	{"side": "right", "text": "\"Talk, buy, or leave. Quietly.\""},
+]
+
 ## Which set the next conversation says. Not saved: a load starts at the first
 ## of each, the same greeting a new run hears.
 var _greeting_visit: int = 0
@@ -149,14 +159,17 @@ func on_interact(player_position, _player_facing) -> bool:
 	return global_position.distance_to(player_position) <= interaction_range
 
 ## The greeting for this visit, moved on by one each time. A node with its own
-## `conversation` says that one every visit and never moves.
-func next_greeting() -> Array[Dictionary]:
+## `conversation` says that one every visit and never moves. `hour_override` is
+## for a test: -1 reads the clock, so a test can ask what a given hour says
+## without moving the game's time.
+func next_greeting(hour_override: int = -1) -> Array[Dictionary]:
 	if not conversation.is_empty():
 		return conversation
+	var now: int = GameClock.hour if hour_override < 0 else hour_override
+	if GameClock.period_at(now) == GameClock.Period.NIGHT:
+		return _set_lines(NIGHT_GREETING)
 	var lines: Array[Dictionary] = _set_lines(GREETINGS[_greeting_visit % GREETINGS.size()])
 	_greeting_visit += 1
-	for line: Dictionary in lines:
-		line["text"] = String(line["text"]).replace("%s", shop_name)
 	return lines
 
 ## The small talk for this visit, on the small talk's own count.
@@ -167,12 +180,15 @@ func next_small_talk() -> Array[Dictionary]:
 	_talk_visit += 1
 	return lines
 
-## One set as the box wants it, and a fresh copy each visit: the greeting fills
-## the shop's name into its own copy, so the table is never rewritten.
+## One set as the box wants it: a fresh copy each visit, with the shop's own name
+## filled in, so the tables are never rewritten and every line is prepared the
+## same way, whatever table it came from.
 func _set_lines(set_lines: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for entry: Variant in set_lines:
-		out.append((entry as Dictionary).duplicate(true))
+		var line: Dictionary = (entry as Dictionary).duplicate(true)
+		line["text"] = String(line["text"]).replace("%s", shop_name)
+		out.append(line)
 	return out
 
 ## The choices to offer the hero as he is now. The level is read at the moment

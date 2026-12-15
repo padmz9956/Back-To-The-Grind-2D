@@ -832,11 +832,11 @@ func _test_mart_counter() -> void:
 	# run under the answers.
 	var shop_script := preload("res://scripts/world/shopkeeper.gd")
 	var longest: int = 0
-	for sets: Array in [shop_script.GREETINGS, shop_script.SMALL_TALKS]:
+	for sets: Array in [shop_script.GREETINGS, shop_script.SMALL_TALKS, [shop_script.NIGHT_GREETING]]:
 		for one_set: Array in sets:
 			for entry: Dictionary in one_set:
 				longest = maxi(longest, String(entry.get("text", "")).length())
-	print("PROBE clerk: %d greetings, %d small talks, longest line %d characters" % [
+	print("PROBE clerk: %d greetings, %d small talks, 1 late set, longest line %d" % [
 		shop_script.GREETINGS.size(), shop_script.SMALL_TALKS.size(), longest])
 	if longest > 60:
 		_fails += 1
@@ -856,6 +856,18 @@ func _test_mart_counter() -> void:
 	if said.size() != 3 or said[0] == said[1] or said[1] == said[2] or not named:
 		_fails += 1
 		print("PROBE clerk *** the greeting does not take turns ***")
+
+	# After dark he stops taking turns: every late visit gets the night set, and
+	# the hour is asked of him, so the game's own clock is not moved by a test.
+	var late: Array = clerk.call("next_greeting", 23)
+	var late_line: String = String((late[0] as Dictionary).get("text", ""))
+	# The late set is not a turn and does not use one up: the day after the night
+	# carries on where the day left off, which is the second greeting said.
+	var after_night: String = String((clerk.call("next_greeting", 15) as Array)[0].get("text", ""))
+	print("PROBE clerk: at 23:00 he opens %s, at 15:00 again %s" % [late_line, after_night])
+	if not late_line.contains("register is asleep") or after_night != said[1]:
+		_fails += 1
+		print("PROBE clerk *** the night set is wrong or ate a day turn ***")
 
 	var buy: Button = _button(box, "BUY")
 	buy.grab_focus()
