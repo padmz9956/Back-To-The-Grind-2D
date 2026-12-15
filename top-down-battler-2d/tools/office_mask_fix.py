@@ -39,7 +39,8 @@ FURNITURE = [
     # gap between the kitchen and the main floor, and blocking them seals the room.
     (452, 100, 640, 167),   # the meeting table
     (565, 250, 690, 310),   # the filing cabinets
-    (444, 330, 521, 448),   # the middle desk cluster, left
+    (449, 362, 539, 445),   # the middle desk cluster, left: the desk top
+    (492, 331, 523, 357),   # its north chair
     (423, 384, 444, 436),   # the drawers beside the left cluster
     (593, 360, 714, 448),   # the middle desk cluster, right
     (651, 334, 680, 362),   # the north chair of the right cluster
@@ -53,6 +54,38 @@ FURNITURE = [
     (836, 412, 858, 442),   # the chair of the right wall desk
     (440, 507, 560, 588),   # the reception desk
     (612, 500, 648, 555),   # the water cooler
+    # The kitchen: the fronts of the cabinets, the fridge, the vending machine
+    # and the sink counter on the west wall were walkable.
+    (58, 446, 180, 471),    # kitchen cabinets under the counter
+    (185, 428, 223, 473),   # the fridge
+    (231, 425, 284, 474),   # the vending machine
+    (28, 446, 58, 558),     # west kitchen counter: sink and coffee maker
+    # The lobby lounge: its armchairs, sofa, coffee table and plants were open.
+    # The plant in the top left corner stays walkable: it stands in the only
+    # gap into the kitchen (between the white door frame and the armchair), so
+    # blocking it would seal the kitchen.
+    (355, 565, 398, 613),   # lobby armchair, north
+    (306, 600, 348, 677),   # lobby sofa, west
+    (358, 619, 395, 672),   # lobby coffee table
+    (311, 675, 347, 730),   # lobby plant, south west
+    (355, 679, 398, 718),   # lobby armchair, south
+    (580, 673, 651, 732),   # lobby plants, east pair
+    # The bin between the east desks, and the outside wall below them: its two
+    # windows were walkable, and the aisle between the desks opened onto them.
+    (767, 552, 787, 581),   # bin between the east desks
+    (660, 598, 953, 698),   # outside wall and windows below the east desks
+    # The boss's office east wall: its white wall, beige window panel and rail
+    # were open from the boss's floor straight to the main floor.
+    (294, 209, 400, 306),   # wall and window panel, boss's office to main floor
+    # The meeting room: the outside wall and whiteboard above it, and the chair
+    # at the east end were walkable.
+    (354, 40, 682, 78),     # outside wall and whiteboard above the meeting room
+    (636, 110, 668, 172),   # meeting room chair, east end
+    # The east cubicle of the middle desk cluster: its two chairs and desk top
+    # were outside the old box and the old box stopped short of its right edge.
+    (721, 330, 755, 366),   # east cubicle, north chair
+    (714, 360, 771, 417),   # east cubicle desk top
+    (721, 415, 755, 462),   # east cubicle south chair
 ]
 
 

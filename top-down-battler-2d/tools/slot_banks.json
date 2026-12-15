@@ -2,7 +2,7 @@
   "about": "The four slot banks, in the casino painting's own pixels, far edges not included. tools/casino_slots_mask.py blocks these rectangles and tools/probe_casino.gd checks them, so this file is the one list both read.",
   "banks": [
     [448, 305, 596, 412],
-    [648, 305, 798, 412],
+    [648, 313, 798, 412],
     [448, 428, 596, 522],
     [648, 428, 798, 522]
   ]

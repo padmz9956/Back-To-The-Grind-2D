@@ -100,6 +100,15 @@ MAPS = [
          (692, 88, 812, 107),
          (692, 107, 714, 220),
          (692, 192, 812, 220),
+         (714, 107, 812, 192),
+         # The old box for the west seats, the carpet left of the nook wall,
+         # and the margins round the seats: the seats are painted tight by
+         # tools/casino_mask_fix.py.
+         (474, 84, 504, 268),
+         (504, 112, 604, 218),
+         # Clean floor below the chandelier wall, old solid left over it: it is
+         # the mouth into the hotel corridor, round the standing sign.
+         (746, 290, 852, 312),
          # The left booths stand on the tile walkway: only the seats are solid.
          (28, 204, 196, 218),
          (185, 218, 196, 272),
@@ -174,6 +183,12 @@ MAPS = [
          (108, 512, 136, 520),
          (160, 512, 209, 520),
          (191, 520, 209, 530),
+         # The loose box above the middle left desk and its left margin.
+         (444, 330, 539, 364),
+         (444, 364, 449, 448),
+         # Old solid column left over on the floor between the middle desks and
+         # the lobby: it pinches the aisle to the east wing under the desks.
+         (712, 462, 768, 524),
          # Above and beside the sofa and the stereo in the boss's room.
          (60, 284, 192, 320),
          (60, 320, 72, 356),
@@ -422,10 +437,17 @@ def open_rect_cells(open_rects, kept_solid, in_rects, pixels, solid, opened, col
 def report(map_spec, mask, opened):
     """Clear the opened cells, save, and say what is left that still walls a walk."""
     cell = scene_cell(map_spec["name"])
+    cols = mask.width // cell
+    rows = mask.height // cell
     out = mask.load()
     for x, y in opened:
-        for py in range(y * cell, y * cell + cell):
-            for px in range(x * cell, x * cell + cell):
+        # The same box build_grid() resamples for this cell: a map width that is
+        # not a whole number of cells shifts the boxes a little, and a pixel of
+        # solid left behind still makes a collision cell in the game.
+        x0, x1 = x * mask.width // cols, (x + 1) * mask.width // cols
+        y0, y1 = y * mask.height // rows, (y + 1) * mask.height // rows
+        for py in range(y0, y1):
+            for px in range(x0, x1):
                 out[px, py] = (0, 0, 0)
     mask.save(map_spec["mask"])
 

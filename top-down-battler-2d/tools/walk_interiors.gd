@@ -158,9 +158,9 @@ const AREAS := [
 			["kitchen", Vector2(150, 480)],
 			# The alcove floor in front of the printer, not the desk cluster below it.
 			["printers", Vector2(900, 245)],
-			["east desks", Vector2(900, 620)],
+			["east desks", Vector2(804, 570)],
 			["manager office", Vector2(255, 240)],
-			["meeting room", Vector2(660, 150)],
+			["meeting room", Vector2(620, 193)],
 			["bath left", Vector2(800, 110)],
 			["bath right", Vector2(868, 110)],
 			# And back down to the door, so the last walk crosses the main floor
