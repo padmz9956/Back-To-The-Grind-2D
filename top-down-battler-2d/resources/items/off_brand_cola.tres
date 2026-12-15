@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/items/item_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_1"]
+script = ExtResource("2_effect")
+kind = 2
+amount = 3
+drink = 38
+message = "Cola, probably. 38 drink, +3 stress."
+
+[resource]
+script = ExtResource("1_item")
+id = &"off_brand_cola"
+display_name = "Off-Brand Cola"
+description = "It says COLA. It does not say which one. The label has no back."
+tint = Color(0.450980, 0.301961, 0.219608, 1)
+glyph = "K"
+grid_size = Vector2i(1, 1)
+max_stack = 5
+category = 0
+value = 150
+usable = true
+effect = SubResource("Effect_1")

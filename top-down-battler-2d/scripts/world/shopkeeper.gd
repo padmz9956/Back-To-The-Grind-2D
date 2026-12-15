@@ -112,6 +112,59 @@ const NIGHT_GREETING: Array = [
 	{"side": "right", "text": "\"Talk, buy, or leave. Quietly.\""},
 ]
 
+## WHAT THE COUNTER SOLD HIM, in the clerk's own voice, keyed by the item's id.
+## The counter asks for the line, so a new shop's keeper brings its own and this
+## file never learns what a thing costs. An item with no line is sold without a
+## comment, which is what he would want.
+const BUY_LINES: Dictionary = {
+	&"lukewarm_coffee": "\"It is lukewarm on purpose. Drink fast and go.\"",
+	&"off_brand_cola": "\"It tastes like a lawsuit. Cheaper, though.\"",
+	&"tap_water": "\"Water in a bottle. Bold business model.\"",
+	&"sports_drink": "\"You are wearing a tie. It still counts as sport.\"",
+	&"mints": "\"For the meeting you are about to ruin.\"",
+	&"stale_donut": "\"That one has been here longer than I have.\"",
+	&"day_old_pastry": "\"Yesterday's. The sign says fresh. The sign lies.\"",
+	&"cold_pizza": "\"Breakfast, lunch and dinner. All of them wrong.\"",
+	&"dry_cereal": "\"Milk is an extra purchase. I do not make the rules.\"",
+	&"instant_noodles": "\"Boiling water is your problem, not mine.\"",
+	&"tupperware": "\"It holds food. Legally. Wash it first.\"",
+	&"energy_drink": "\"That will not help. Nothing will.\"",
+	&"umbrella": "\"It will rain. It always rains here.\"",
+	&"bigger_briefcase": "\"Now you can carry more of nothing.\"",
+	&"evening_suit": "\"Sharp. For the funeral of your free time.\"",
+	&"vacation_outfit": "\"You will never wear it. I will.\"",
+}
+
+## WHAT THE COUNTER BOUGHT BACK from him, in the same voice and keyed the same
+## way. The counter asks for it the moment the hero sells, so the joke lands
+## while the money is still moving.
+const SELL_LINES: Dictionary = {
+	&"lukewarm_coffee": "\"You are selling me my own coffee. Bold.\"",
+	&"off_brand_cola": "\"Half a bottle. Half a price.\"",
+	&"tap_water": "\"You are selling water. Back to me.\"",
+	&"sports_drink": "\"You drank half of it. I noticed.\"",
+	&"mints": "\"A tin with three mints in it. Fine.\"",
+	&"stale_donut": "\"That came from here. It is coming back.\"",
+	&"day_old_pastry": "\"Now it is two days old. The price goes down.\"",
+	&"cold_pizza": "\"I will not ask where it was.\"",
+	&"dry_cereal": "\"Half a box. The other half is your problem.\"",
+	&"instant_noodles": "\"It came with a fork. Where is the fork?\"",
+	&"tupperware": "\"The container is worth more than what was in it.\"",
+	&"energy_drink": "\"Already finished? Of course it is.\"",
+	&"umbrella": "\"Broken. I will fix it. I will not.\"",
+	&"bigger_briefcase": "\"Selling the bigger briefcase? In this economy?\"",
+	&"evening_suit": "\"Clean. Almost. I will say clean.\"",
+	&"vacation_outfit": "\"You never wore it. I can tell.\"",
+}
+
+## His line for a bought item, or "" when he has nothing to add.
+func buy_line(id: StringName) -> String:
+	return String(BUY_LINES.get(id, ""))
+
+## His line for an item the counter bought back, or "".
+func sell_line(id: StringName) -> String:
+	return String(SELL_LINES.get(id, ""))
+
 ## Which set the next conversation says. Not saved: a load starts at the first
 ## of each, the same greeting a new run hears.
 var _greeting_visit: int = 0
@@ -121,10 +174,10 @@ var _talk_visit: int = 0
 ## ItemData resources so a .tres can be moved and the shop still finds it, and so
 ## a save that outlives an item simply loses that row.
 ##
-## WHAT THE COUNTER SELLS: things to eat, drink and stay dry, the briefcase that
-## grows the bag, and the two spare suits, so every outfit has a shop path. The
-## counter shows eight rows at once, which is this whole list, so no item is sold
-## out of sight. The bag tests' items (the stapler and the rest) keep their files
+## WHAT THE COUNTER SELLS: eight things to eat and drink, then the briefcase that
+## grows the bag and the two spare suits, so every outfit has a shop path. The
+## counter shows eight rows at once and the list scrolls, so the whole shelf is
+## reachable. The bag tests' items (the stapler and the rest) keep their files
 ## and are not for sale.
 ##
 ## THE TUPPERWARE IS THE CHEAP FOOD: 55 food points for $2.00, against 25 for the
@@ -133,9 +186,17 @@ var _talk_visit: int = 0
 ## A real stock list replaces this one on the node.
 @export var stock: Array[StringName] = [
 	&"lukewarm_coffee",
-	&"stale_donut",
-	&"tupperware",
+	&"off_brand_cola",
+	&"tap_water",
+	&"sports_drink",
 	&"energy_drink",
+	&"mints",
+	&"stale_donut",
+	&"day_old_pastry",
+	&"cold_pizza",
+	&"dry_cereal",
+	&"instant_noodles",
+	&"tupperware",
 	&"umbrella",
 	&"bigger_briefcase",
 	&"evening_suit",

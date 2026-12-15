@@ -56,6 +56,9 @@ var _buttons: Array[Button] = []
 var _mode: StringName = MODE_BUY
 var _shop_name: String = ""
 var _stock: Array[StringName] = []
+## The keeper behind BUY, asked for a comment on what he just sold. Null when a
+## shop opens the counter itself: the sale is then said without one.
+var _keeper: Node = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -167,14 +170,16 @@ func _build() -> void:
 	_buttons.append(back)
 
 # --- Opening ------------------------------------------------------------
-func open_buy(shop_name: String, stock: Array[StringName]) -> void:
+func open_buy(shop_name: String, stock: Array[StringName], keeper: Node = null) -> void:
 	_shop_name = shop_name
 	_stock = stock
+	_keeper = keeper
 	_mode = MODE_BUY
 	_open()
 
-func open_sell(shop_name: String) -> void:
+func open_sell(shop_name: String, keeper: Node = null) -> void:
 	_shop_name = shop_name
+	_keeper = keeper
 	_mode = MODE_SELL
 	_open()
 
@@ -285,12 +290,31 @@ func _buy(id: StringName) -> void:
 		return
 	if _shop.buy({"id": id, "quantity": 1}, _buy_price(item)):
 		UiSound.play(UiSound.SELECT)
-		_toast.text = "Bought the %s." % item.display_name
+		_toast.text = _bought_text(item)
 	else:
 		UiSound.play(UiSound.CANCEL)
 		_toast.text = _error_text()
 	_refresh()
 	_focus_first()
+
+## What the counter says after a sale: the item and the price, and the clerk's
+## line under it when he has one. Two lines, so a comment wraps on its own
+## instead of running on beside the item's name.
+func _bought_text(item: ItemData) -> String:
+	return _with_keeper("Bought the %s." % item.display_name, item.id, "buy_line")
+
+func _sold_text(item: ItemData, price: int) -> String:
+	return _with_keeper("Sold the %s for %s." % [item.display_name,
+		Wallet.format(price, true)], item.id, "sell_line")
+
+## The keeper's comment for this item, asked by the method that answers it. A
+## shop with no keeper, or a keeper with no line for this item, says the plain
+## sentence alone.
+func _with_keeper(line: String, item_id: StringName, ask: String) -> String:
+	if _keeper == null or not _keeper.has_method(ask):
+		return line
+	var said: String = String(_keeper.call(ask, item_id))
+	return line if said.is_empty() else line + "\n" + said
 
 func _sell(uid: int) -> void:
 	var entry := Inventory.entry_by_uid(uid)
@@ -300,7 +324,7 @@ func _sell(uid: int) -> void:
 	var name: String = entry.item.display_name
 	if _shop.sell({"id": entry.item.id, "quantity": 1}, price):
 		UiSound.play(UiSound.SELECT)
-		_toast.text = ("Sold the %s for %s." % [name, Wallet.format(price, true)])
+		_toast.text = _sold_text(entry.item, price)
 	else:
 		UiSound.play(UiSound.CANCEL)
 		_toast.text = _error_text()

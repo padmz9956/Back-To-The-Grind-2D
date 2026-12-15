@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/items/item_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_1"]
+script = ExtResource("2_effect")
+kind = 0
+drink = 50
+rest = 6
+message = "Blue, cold and pointless. 50 drink, 6 rest."
+
+[resource]
+script = ExtResource("1_item")
+id = &"sports_drink"
+display_name = "Sports Drink"
+description = "For athletes in training. You are wearing a tie and sitting down."
+tint = Color(0.349020, 0.650980, 0.949020, 1)
+glyph = "S"
+grid_size = Vector2i(1, 1)
+max_stack = 5
+category = 0
+value = 275
+usable = true
+effect = SubResource("Effect_1")

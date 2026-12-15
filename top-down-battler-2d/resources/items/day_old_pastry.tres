@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/items/item_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_1"]
+script = ExtResource("2_effect")
+kind = 0
+food = 26
+message = "It is a pastry. The word is doing a lot of work. 26 food."
+
+[resource]
+script = ExtResource("1_item")
+id = &"day_old_pastry"
+display_name = "Day-Old Pastry"
+description = "Yesterday's croissant. The sign still says FRESH. The sign lies."
+tint = Color(0.85098, 0.721569, 0.45098, 1)
+glyph = "P"
+grid_size = Vector2i(1, 1)
+max_stack = 5
+category = 0
+value = 125
+usable = true
+effect = SubResource("Effect_1")

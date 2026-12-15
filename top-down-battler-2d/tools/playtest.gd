@@ -857,6 +857,43 @@ func _test_mart_counter() -> void:
 		_fails += 1
 		print("PROBE clerk *** the greeting does not take turns ***")
 
+	# The shelf only lists items this build has, and it carries a real choice of
+	# food and drink: a missing .tres would drop a row without a word.
+	var stock_missing: int = 0
+	var stocked_food: int = 0
+	var stocked_drink: int = 0
+	var stock: Array = clerk.get("stock")
+	for id: StringName in stock:
+		var stocked = ItemDB.item(id)
+		if stocked == null:
+			stock_missing += 1
+			continue
+		# Gear on the same shelf has no effect: only the edible rows are counted.
+		if stocked.effect != null:
+			stocked_food += 1 if stocked.effect.food > 0 else 0
+			stocked_drink += 1 if stocked.effect.drink > 0 else 0
+	print("PROBE clerk: %d on the shelf, %d missing, %d food, %d drink" % [
+		stock.size(), stock_missing, stocked_food, stocked_drink])
+	if stock_missing > 0 or stocked_food < 3 or stocked_drink < 3:
+		_fails += 1
+		print("PROBE clerk *** the shelf is missing food, drink or an item ***")
+
+	# The counter asks him about a sale: a stocked item gets his line, an item he
+	# has no line for is sold without one.
+	var tupperware_line: String = String(clerk.call("buy_line", &"tupperware"))
+	var silent_line: String = String(clerk.call("buy_line", &"stapler"))
+	print("PROBE clerk: tupperware '%s', no line for a stapler: %s" % [
+		tupperware_line, silent_line.is_empty()])
+	if tupperware_line.is_empty() or not silent_line.is_empty():
+		_fails += 1
+		print("PROBE clerk *** a sale gets no comment, or an unstocked one does ***")
+	# He has a word for what the counter bought back too, on the same key.
+	var sold_line: String = String(clerk.call("sell_line", &"lukewarm_coffee"))
+	print("PROBE clerk: selling the coffee back gets '%s'" % sold_line)
+	if sold_line.is_empty():
+		_fails += 1
+		print("PROBE clerk *** a sale back gets no comment ***")
+
 	# After dark he stops taking turns: every late visit gets the night set, and
 	# the hour is asked of him, so the game's own clock is not moved by a test.
 	var late: Array = clerk.call("next_greeting", 23)
@@ -887,6 +924,14 @@ func _test_mart_counter() -> void:
 			bag_ids.append(String(entry.item.id))
 		print("PROBE counter: after buying '%s', wallet %d, bag %s" % [
 			label, Wallet.get_balance(), str(bag_ids)])
+		# The clerk has a word about what he just sold: the coffee's own line is
+		# under the item on the counter's toast.
+		var toast: Label = shop.find_child("Toast", true, false)
+		var said_after: String = toast.text if toast != null else ""
+		print("PROBE counter: the counter says '%s'" % said_after.replace("\n", " / "))
+		if not said_after.contains("on purpose"):
+			_fails += 1
+			print("PROBE counter *** the clerk said nothing about the coffee ***")
 	await _press(KEY_ESCAPE)
 	await get_tree().process_frame
 	print("PROBE counter: Esc -> shop %s, answers %s" % [shop.visible, box.asking])
@@ -907,6 +952,13 @@ func _test_mart_counter() -> void:
 		await _press(KEY_SPACE)
 		print("PROBE sell press %d: wallet +%d, coffee left %d" % [
 			i + 1, Wallet.get_balance() - before, Inventory.count_item(&"lukewarm_coffee")])
+	# The clerk has a word about buying his own coffee back, under the sale line.
+	var sell_toast: Label = shop.find_child("Toast", true, false)
+	var sold_said: String = sell_toast.text if sell_toast != null else ""
+	print("PROBE sell: the counter says '%s'" % sold_said.replace("\n", " / "))
+	if not sold_said.contains("own coffee"):
+		_fails += 1
+		print("PROBE sell *** the clerk said nothing about buying it back ***")
 	await _press(KEY_ESCAPE)
 	await get_tree().process_frame
 

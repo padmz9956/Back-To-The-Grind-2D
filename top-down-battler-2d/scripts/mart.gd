@@ -128,9 +128,11 @@ func _on_option_chosen(id: StringName):
 		&"talk":
 			_start_conversation(PURPOSE_SMALL_TALK)
 		&"buy":
-			_shop_screen.open_buy(shopkeeper.shop_name, shopkeeper.stock)
+			# The clerk is handed over so the counter can say what he thinks of
+			# what he just sold, in his own voice.
+			_shop_screen.open_buy(shopkeeper.shop_name, shopkeeper.stock, shopkeeper)
 		&"sell":
-			_shop_screen.open_sell(shopkeeper.shop_name)
+			_shop_screen.open_sell(shopkeeper.shop_name, shopkeeper)
 		_:
 			# LEAVE, and any choice this build does not know: back to the floor.
 			dialogue_box.close()
