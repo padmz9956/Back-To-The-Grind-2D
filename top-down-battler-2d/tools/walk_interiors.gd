@@ -52,6 +52,11 @@ const AREAS := [
             ["booth aisle", Vector2(204, 240)],
             ["cage front", Vector2(740, 695)],
             ["cash machines", Vector2(860, 680)],
+            # Floor the trimmed card-table boxes used to cover, and the aisle
+            # between the teal and brown sports book seats.
+            ["card tables aisle", Vector2(135, 530)],
+            ["south of the card tables", Vector2(180, 585)],
+            ["sports book seat aisle", Vector2(608, 160)],
 			["west carpet", Vector2(300, 480)],
 			["roulette", Vector2(240, 430)],
 			["poker room", Vector2(120, 250)],

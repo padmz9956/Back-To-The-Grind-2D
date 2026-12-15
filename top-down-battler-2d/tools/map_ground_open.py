@@ -92,7 +92,8 @@ MAPS = [
          (440, 468, 448, 492),
          (596, 468, 608, 492),
          (796, 468, 812, 552),
-         # Sports book: the floor round the seats and the high tables.
+         # Sports book: the floor round the seats and the high tables. The brown
+         # seats are painted solid by tools/casino_mask_fix.py.
          (512, 100, 624, 116),
          (598, 116, 624, 214),
          (512, 214, 624, 224),
@@ -112,6 +113,15 @@ MAPS = [
          (852, 620, 868, 700),
          (868, 620, 906, 634),
          (360, 676, 472, 688),
+         # The left room's card tables and stools: the old boxes sat on the rug
+         # round them. tools/casino_mask_fix.py paints the tables and stools
+         # back tight, and the brown seats in the sports book.
+         (44, 356, 180, 444),
+         (188, 352, 284, 436),
+         (28, 488, 104, 596),
+         (104, 568, 148, 596),
+         (148, 496, 292, 596),
+         (292, 568, 312, 596),
          # Floor above and below the velvet ropes between the lobby plants.
          (368, 716, 450, 726),
          (368, 752, 450, 756),
