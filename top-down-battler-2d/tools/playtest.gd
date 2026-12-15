@@ -70,6 +70,8 @@ func _ready() -> void:
 	_test_move_table()
 	print("PROBE ===== SKILL SHEET =====")
 	await _test_stats()
+	print("PROBE ===== HELD WEAPON =====")
+	await _test_weapon()
 	print("PROBE ===== WEEKLY BILLS =====")
 	_test_bills()
 	print("PROBE ===== WEEKLY BILL THROUGH A SAVE FILE =====")
@@ -1182,6 +1184,153 @@ func _test_stats() -> void:
 		print("PROBE sheet *** the saved block came back different ***")
 
 	# Back to the starting sheet, so the next test run starts level 1.
+	Stats.reset_sheet()
+	Game.player_stats["level"] = 1
+	Game.player_stats["exp"] = 0
+	Stats.sync_max_hp()
+
+## THE HELD WEAPON: one at a time, the fight and the status page read the same
+## attack, and the save carries the weapon by id and no second copy of it.
+func _test_weapon() -> void:
+	Stats.reset_sheet()
+	Game.player_stats["level"] = 1
+	Game.player_stats["exp"] = 0
+	Stats.sync_max_hp()
+	var bare: int = Stats.attack()
+	print("PROBE weapon: bare hands -> ATK %d, held '%s', bonus %d" % [
+		bare, Inventory.held_weapon_text(), Inventory.weapon_attack_bonus()])
+	if bare != Stats.BASE_ATTACK or Inventory.held_weapon != &"" \
+			or Inventory.weapon_attack_bonus() != 0:
+		_fails += 1
+		print("PROBE weapon *** a fresh hero already holds a weapon ***")
+
+	# Each weapon as its file says: the bonus, the bag losing it while held, and
+	# the sheet's attack moving by that bonus and nothing else.
+	var want: Array = [
+		[&"rolled_newspaper", "Rolled-Up Newspaper", 2],
+		[&"wooden_bat", "Wooden Bat", 5],
+		[&"sledgehammer", "Sledgehammer", 9],
+	]
+	for row: Array in want:
+		var id: StringName = row[0]
+		var item: ItemData = ItemDB.item(id)
+		if item == null:
+			_fails += 1
+			print("PROBE weapon *** no item file for %s ***" % String(id))
+			continue
+		Inventory.add_item(item, 1)
+		var entry: InventoryEntry = null
+		for held_entry in Inventory.entries():
+			if held_entry.item.id == id:
+				entry = held_entry
+		var used: bool = entry != null and Inventory.use_entry(entry)
+		var want_text: String = "%s (+%d ATK)" % [String(row[1]), int(row[2])]
+		print("PROBE weapon: holding %s -> used %s, ATK %d, bonus %d, in the bag %d, page says '%s'" % [
+			String(Inventory.held_weapon), used, Stats.attack(), Inventory.weapon_attack_bonus(),
+			Inventory.count_item(id), Inventory.held_weapon_text()])
+		if not used or String(Inventory.held_weapon) != String(id) \
+				or Inventory.weapon_attack_bonus() != int(row[2]) \
+				or Stats.attack() != bare + int(row[2]) \
+				or Inventory.count_item(id) != 0 \
+				or Inventory.held_weapon_text() != want_text:
+			_fails += 1
+			print("PROBE weapon *** the %s does not do what its file says ***" % String(id))
+
+	# ONE HELD ITEM: each swap hands the old weapon back to the bag.
+	print("PROBE weapon: after three swaps the bag holds newspaper %d, bat %d, hammer %d, held %s" % [
+		Inventory.count_item(&"rolled_newspaper"), Inventory.count_item(&"wooden_bat"),
+		Inventory.count_item(&"sledgehammer"), String(Inventory.held_weapon)])
+	if String(Inventory.held_weapon) != "sledgehammer" \
+			or Inventory.count_item(&"rolled_newspaper") != 1 \
+			or Inventory.count_item(&"wooden_bat") != 1 \
+			or Inventory.count_item(&"sledgehammer") != 0:
+		_fails += 1
+		print("PROBE weapon *** the old weapon did not come back to the bag ***")
+	# A weapon he is not carrying cannot be held, and a thing that is not a weapon
+	# cannot be held either.
+	Inventory.remove_item(&"wooden_bat", 1)
+	var uncarried: bool = Inventory.hold_weapon(&"wooden_bat")
+	Inventory.add_item(ItemDB.item(&"wooden_bat"), 1)
+	var not_weapon: bool = Inventory.hold_weapon(&"stapler") or Inventory.hold_weapon(&"nope")
+	print("PROBE weapon: holding an uncarried bat %s, holding a stapler or a bad id %s, still holding %s" % [
+		uncarried, not_weapon, String(Inventory.held_weapon)])
+	if uncarried or not_weapon or String(Inventory.held_weapon) != "sledgehammer":
+		_fails += 1
+		print("PROBE weapon *** he held something that is not in his bag ***")
+
+	# The status page: the same ATK the sheet gives, with the weapon named under
+	# EFFECTS so the player can see where the extra points come from.
+	var page_screen = preload("res://scripts/ui/status_screen.gd").new()
+	add_child(page_screen)
+	page_screen.open()
+	var page: String = String(page_screen.reading_text())
+	print("PROBE weapon: the status page shows ATK %d (sheet %d) and '%s'" % [
+		bare + 9, Stats.attack(), Inventory.held_weapon_text()])
+	if Stats.attack() != bare + 9 \
+			or not page.contains("ATK  %d   DEF  %d" % [bare + 9, Stats.defense()]) \
+			or not page.contains("HELD  Sledgehammer (+9 ATK)") \
+			or not page.contains("ATTACK %d" % (bare + 9)):
+		_fails += 1
+		print("PROBE weapon *** the status page does not show the held weapon ***")
+	page_screen.close()
+	page_screen.queue_free()
+
+	# The battle: a real fight opened with the hammer in hand, and the number the
+	# damage formula divides is the sheet's own ATK with the weapon inside it.
+	Game.start_battle(preload("res://scripts/overworld_controller.gd").HOODLUM_STATS.duplicate(true))
+	for _frame in 14:
+		await get_tree().process_frame
+	var fight: Node = get_tree().current_scene
+	var battle_attack: float = -1.0
+	if fight != null and fight.has_method("_attack_of"):
+		battle_attack = float(fight.call("_attack_of", fight.player_fighter))
+	print("PROBE weapon: in the battle the hero's attack is %.0f, the sheet says %d, the hammer adds %d" % [
+		battle_attack, Stats.attack(), Inventory.weapon_attack_bonus()])
+	if int(battle_attack) != Stats.attack() or int(battle_attack) != bare + 9:
+		_fails += 1
+		print("PROBE weapon *** the battle and the status page disagree ***")
+	if fight != null and bool(fight.get("battle_active")):
+		fight.set("battle_active", false)
+	await _open(SCENES["overworld"])
+
+	# The save: the weapon travels by id, not as an item in the grid. An old save
+	# with no weapon key is bare hands, and the loaded save swings the hammer again.
+	var saved: Dictionary = Inventory.save_data()
+	var saved_ids: PackedStringArray = []
+	for raw in (saved.get("entries", []) as Array):
+		if raw is Dictionary:
+			saved_ids.append(String((raw as Dictionary).get("id", "")))
+	print("PROBE weapon: saved weapon '%s', hammer in the entries %s" % [
+		String(saved.get("weapon", "")), saved_ids.has("sledgehammer")])
+	if String(saved.get("weapon", "")) != "sledgehammer" or saved_ids.has("sledgehammer"):
+		_fails += 1
+		print("PROBE weapon *** the save doubles the held weapon ***")
+	Inventory.load_data({})
+	print("PROBE weapon: an old save with no weapon key -> held '%s', ATK %d" % [
+		Inventory.held_weapon_text(), Stats.attack()])
+	if Inventory.weapon_attack_bonus() != 0 or Stats.attack() != bare:
+		_fails += 1
+		print("PROBE weapon *** an old save still swings the old weapon ***")
+	Inventory.load_data(saved)
+	print("PROBE weapon: loaded back -> held '%s', ATK %d, bag %d entries" % [
+		Inventory.held_weapon_text(), Stats.attack(), Inventory.entries().size()])
+	if String(Inventory.held_weapon) != "sledgehammer" or Stats.attack() != bare + 9 \
+			or Inventory.count_item(&"wooden_bat") != 1:
+		_fails += 1
+		print("PROBE weapon *** the load lost the held weapon ***")
+
+	# A second copy of the old weapon in the bag is not lost on a swap.
+	Inventory.add_item(ItemDB.item(&"sledgehammer"), 1)
+	Inventory.hold_weapon(&"wooden_bat")
+	print("PROBE weapon: swapping with a second hammer in the bag -> held '%s', bag hammers %d" % [
+		String(Inventory.held_weapon), Inventory.count_item(&"sledgehammer")])
+	if String(Inventory.held_weapon) != "wooden_bat" \
+			or Inventory.count_item(&"sledgehammer") != 2:
+		_fails += 1
+		print("PROBE weapon *** the swap ate a second copy of the old weapon ***")
+
+	# Back to bare hands and an empty bag for the tests after this one.
+	Inventory.load_data({})
 	Stats.reset_sheet()
 	Game.player_stats["level"] = 1
 	Game.player_stats["exp"] = 0

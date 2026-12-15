@@ -82,6 +82,51 @@ night is eight hours, and the body pays for it.
 - **Failure:** the try costs the turn, and the enemy still swings.
 - An opponent can refuse every try with `no_flee` in his own data.
 
+### Weapons
+
+The mart sells three weapons. Use one from the bag to hold it. The hero holds
+one weapon at a time, and the weapon he was holding goes back in the bag. A
+full bag refuses the swap, and the old weapon stays in his hands.
+
+| Weapon | Attack bonus | Bag cells | Price |
+|--------|--------------|-----------|-------|
+| Rolled-Up Newspaper | +2 | 2x1 | $3.50 |
+| Wooden Bat | +5 | 1x3 | $24.00 |
+| Sledgehammer | +9 | 2x2 | $85.00 |
+
+- The bonus adds to `Stats.attack()`, so the battle, the skill sheet and the
+  status page show the same total. The status page shows it under EFFECTS as
+  `HELD  <weapon> (+N ATK)`.
+- A held weapon sits outside the bag grid. The battle's BAG list does not offer
+  a weapon; hold it from the bag before the fight.
+- The save keeps the held weapon in its own `weapon` field. An old save with no
+  `weapon` field loads with bare hands.
+- Each weapon is a `.tres` file in `resources/items/` with `custom_data` keys
+  `weapon` (its own id) and `attack_bonus`. The rules are in
+  `scripts/autoload/inventory.gd`, and the status line uses
+  `Inventory.held_weapon_text()`.
+
+### Standoff items
+
+Before a fight in the town, the standoff menu offers FIGHT, SOCIAL SKILLS, USE
+ITEM and LEAVE. Two items work only there. The standoff's USE ITEM list shows
+them; the bag screen and the battle bag do not offer a USE for them.
+
+| Item | What it does | Bag cells | Price |
+|------|--------------|-----------|-------|
+| Water Balloon | Adds +3 to the next phrase roll, then is spent | 1x1 | $2.50 |
+| Smoke Bomb | Ends the standoff with no fight and no mark | 1x2 | $6.00 |
+
+- The water balloon bonus shows on the phrase list as `ROLL +3` and raises the
+  chance of passing. It is spent on the next phrase roll, pass or fail, and it
+  is cleared when he leaves the area. A second balloon replaces the bonus.
+- The smoke bomb ends the standoff on its own line. No battle starts, the
+  relationship does not change, and the enemy gets no rest mark, so he can be
+  fought again.
+- The rules are in `scripts/social/standoff_items.gd`. The item files carry
+  `custom_data` key `standoff_bonus` for the balloon or `standoff_escape` for
+  the smoke bomb. `effect.message` is the line the player reads.
+
 ### The skill sheet
 
 `scripts/autoload/stats.gd` holds seven attributes. A level gives two points,
@@ -107,7 +152,7 @@ well. The table is `scripts/battle/enemy_loot.gd`, keyed by the enemy's name.
 - **The town** (`overworld.tscn`) and **the city street** (`city1.tscn`), where
   people stand and fights start.
 - **The office**, where the stamp desk and the computer are.
-- **The mart**, for food and drink.
+- **The mart**, for food, drink, outfits, weapons and standoff items.
 - **The casino**, for the slot machines.
 - **Theodore's house**, for the bed and the desk computer.
 
@@ -191,8 +236,17 @@ power, its hit chance and the level that teaches it. Nothing else is needed.
 His pay and his drop go in `scripts/battle/enemy_loot.gd`, keyed by that exact
 name.
 
-**An item:** add it to `scripts/items/item_db.gd`, with its effect in
-`item_effect.gd` if it does something.
+**An item:** add a `.tres` file under `resources/items/`. `ItemDB` loads every
+`ItemData` file in that folder. Put its effect in `item_effect.gd` if it does
+something.
+
+**A weapon:** give the item
+`custom_data = {"weapon": "<its own id>", "attack_bonus": N}` and list it in the
+shopkeeper's `stock` or the mart's stock list.
+
+**A standoff item:** give the item `custom_data = {"standoff_bonus": N}` or
+`{"standoff_escape": true}`, set `effect.message` to the line the player reads,
+and list it for sale.
 
 ## Tests
 
@@ -209,8 +263,8 @@ cp ../.tmp/pg.bak project.godot && rm -f tools_probe.gd tools_probe.gd.uid
 ```
 
 `PROBE ===== RESULT: 0 failed checks =====` is a pass. `probe_moves`,
-`probe_battle_payout`, `probe_bill_company`, `probe_needs` and `playtest` cover
-the systems this document describes.
+`probe_battle_payout`, `probe_bill_company`, `probe_needs`, `probe_social` and
+`playtest` cover the systems this document describes.
 
 ## Technical notes
 
@@ -224,8 +278,9 @@ the systems this document describes.
 
 ## Not built yet
 
-- Spoken phrases as a second way through a fight. The phrase list and the social
-  check exist (`scripts/social/`), and the battle does not use them yet.
+- Spoken phrases inside a battle. The phrase list and the social check exist in
+  the town standoff (`scripts/social/`), and the battle itself does not use them
+  yet.
 - A party of other fighters. Theodore fights alone.
 
 ## License

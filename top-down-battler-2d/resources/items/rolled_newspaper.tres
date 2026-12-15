@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"rolled_newspaper"
+display_name = "Rolled-Up Newspaper"
+description = "Today's news, rolled tight. Section B does the damage."
+tint = Color(0.839216, 0.803922, 0.713726, 1)
+glyph = "N"
+grid_size = Vector2i(2, 1)
+max_stack = 1
+category = 2
+value = 350
+usable = true
+custom_data = {"attack_bonus": 2, "weapon": "rolled_newspaper"}

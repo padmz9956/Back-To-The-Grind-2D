@@ -133,6 +133,11 @@ const BUY_LINES: Dictionary = {
 	&"bigger_briefcase": "\"Now you can carry more of nothing.\"",
 	&"evening_suit": "\"Sharp. For the funeral of your free time.\"",
 	&"vacation_outfit": "\"You will never wear it. I will.\"",
+	&"rolled_newspaper": "\"Today's news. Rolled tight. Section B hurts.\"",
+	&"wooden_bat": "\"Sports aisle. No ball included. No refunds either.\"",
+	&"sledgehammer": "\"For when the printer will not cooperate.\"",
+	&"water_balloon": "\"For throwing at people. Or walls. No refunds.\"",
+	&"smoke_bomb": "\"Do not light it in here. I mean it.\"",
 }
 
 ## WHAT THE COUNTER BOUGHT BACK from him, in the same voice and keyed the same
@@ -155,6 +160,11 @@ const SELL_LINES: Dictionary = {
 	&"bigger_briefcase": "\"Selling the bigger briefcase? In this economy?\"",
 	&"evening_suit": "\"Clean. Almost. I will say clean.\"",
 	&"vacation_outfit": "\"You never wore it. I can tell.\"",
+	&"rolled_newspaper": "\"That is yesterday's news now. Literally.\"",
+	&"wooden_bat": "\"You hit something with it. I can tell.\"",
+	&"sledgehammer": "\"The deposit is gone. So is my patience.\"",
+	&"water_balloon": "\"It is still wet. I am not touching it.\"",
+	&"smoke_bomb": "\"You did not light it in here. Good.\"",
 }
 
 ## His line for a bought item, or "" when he has nothing to add.
@@ -174,11 +184,14 @@ var _talk_visit: int = 0
 ## ItemData resources so a .tres can be moved and the shop still finds it, and so
 ## a save that outlives an item simply loses that row.
 ##
-## WHAT THE COUNTER SELLS: eight things to eat and drink, then the briefcase that
-## grows the bag and the two spare suits, so every outfit has a shop path. The
-## counter shows eight rows at once and the list scrolls, so the whole shelf is
-## reachable. The bag tests' items (the stapler and the rest) keep their files
-## and are not for sale.
+## WHAT THE COUNTER SELLS: eight things to eat and drink, the umbrella, the
+## briefcase that grows the bag, the two spare suits, so every outfit has a shop
+## path, the three weapons: one held at a time, each adding its attack bonus
+## through Stats.attack(), and the two standoff items: the water balloon and the
+## smoke bomb, which are only spent in the standoff before a fight. The counter
+## shows eight rows at once and the list scrolls, so the whole shelf is reachable.
+## The bag tests' items (the stapler and the rest) keep their files and are not
+## for sale.
 ##
 ## THE TUPPERWARE IS THE CHEAP FOOD: 55 food points for $2.00, against 25 for the
 ## $1.50 donut. Without it on the shelf a week of food cost more than a third of
@@ -201,6 +214,11 @@ var _talk_visit: int = 0
 	&"bigger_briefcase",
 	&"evening_suit",
 	&"vacation_outfit",
+	&"rolled_newspaper",
+	&"wooden_bat",
+	&"sledgehammer",
+	&"water_balloon",
+	&"smoke_bomb",
 ]
 
 func _ready() -> void:

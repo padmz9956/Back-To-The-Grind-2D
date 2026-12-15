@@ -9,9 +9,10 @@ extends Control
 ## the pause state.
 ##
 ## NOTHING HERE KEEPS A NUMBER. The level, the XP and the health are Game's, the
-## meters are Needs', the sheet and the fight numbers are Stats', the outfit is
-## the bag's. Every value is read at refresh time, so this window, the street
-## chips and the battle can never show different copies of the hero.
+## meters are Needs', the sheet and the fight numbers are Stats', the outfit and
+## the held weapon are the bag's. Every value is read at refresh time, so this
+## window, the street chips and the battle can never show different copies of the
+## hero. The ATK in the fight line already includes the held weapon's bonus.
 ##
 ## EFFECTS are read from the rules, not written here: a meter under the warning
 ## line names the food, the drink or the bed that fixes it, and an empty one says
@@ -314,6 +315,7 @@ func _effects_text() -> String:
 	lines.append("STRESS %d/%d" % [int(Stats.stress()), int(Stats.STRESS_MAX)])
 	lines.append("WALK SPEED %d%% OF FULL" % int(round(Needs.speed_scale() * 100.0)))
 	lines.append("OUTFIT  %s" % Inventory.outfit_name())
+	lines.append("HELD  %s" % Inventory.held_weapon_text())
 	return "\n".join(lines)
 
 ## Everything the window says, in the order it is drawn, as one string: what a

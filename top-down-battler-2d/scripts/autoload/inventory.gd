@@ -1,7 +1,7 @@
 extends Node
 
 ## Inventory — the bag: a grid of cells that items occupy, plus the one outfit the
-## hero is wearing.
+## hero is wearing and the one weapon he is holding.
 ##
 ## WHY A GRID: this is a Resident Evil bag, not a list. A coffee takes one cell,
 ## a laptop bag takes four, and deciding what to leave behind is the point. So an
@@ -14,8 +14,8 @@ extends Node
 ## outside, so a dropped drag, a cancelled move or a full bag can never leave the
 ## model disagreeing with what is on screen.
 ##
-## SAVING: positions, quantities, the outfit and the grid size save
-## through SaveSystem (save_key "inventory"). Items are stored by id, so editing a
+## SAVING: positions, quantities, the outfit, the held weapon and the grid size
+## save through SaveSystem (save_key "inventory"). Items are stored by id, so editing a
 ## .tres updates every save that holds it, and a save naming an item that no
 ## longer exists loses that one entry instead of failing to load.
 ##
@@ -37,6 +37,9 @@ const MAX_ROWS: int = 12
 ## What find_free_space() returns when there is nowhere to put something. A real
 ## cell is never negative, so this cannot be mistaken for a position.
 const NO_CELL: Vector2i = Vector2i(-1, -1)
+
+## Which items work only in a standoff (the water balloon, the smoke bomb).
+const STANDOFF_ITEMS := preload("res://scripts/social/standoff_items.gd")
 
 var columns: int = DEFAULT_COLUMNS
 var rows: int = DEFAULT_ROWS
@@ -97,11 +100,25 @@ func has_item(item: Variant, quantity: int = 1) -> bool:
 func is_empty() -> bool:
 	return _entries.is_empty()
 
-## Entries whose item can be used, for the battle bag list.
+## Entries whose item can be used, for the battle bag list. A weapon is held from
+## the bag, not eaten in a fight, so it is left out of the battle's list.
 func usable_entries() -> Array[InventoryEntry]:
 	var out: Array[InventoryEntry] = []
 	for entry in _entries:
-		if entry.item.usable:
+		if entry.item.usable and not _is_weapon_item(entry.item):
+			out.append(entry)
+	return out
+
+## Entries the town standoff's USE ITEM list offers: the usable items plus the
+## ones that only work in a standoff. The battle bag stays on usable_entries(),
+## so a smoke bomb is never offered as a move in a fight, and the bag screen has
+## no USE for these either: they are spent in the standoff or not at all.
+func standoff_entries() -> Array[InventoryEntry]:
+	var out: Array[InventoryEntry] = []
+	for entry in _entries:
+		if entry.item == null or _is_weapon_item(entry.item):
+			continue
+		if entry.item.usable or STANDOFF_ITEMS.is_standoff_item(entry.item):
 			out.append(entry)
 	return out
 
@@ -393,6 +410,17 @@ func use_entry(entry: InventoryEntry, target: Dictionary = {}) -> bool:
 			last_message = "You put on the %s." % item.display_name
 		item_used.emit(item.id, 0)
 		_changed()
+		return true
+	# A weapon is held, not used up: USE takes it out of the grid and puts it in
+	# his hands, and the weapon he was holding goes back in the bag.
+	if _weapon_data(item.id) != null:
+		if item.id == held_weapon:
+			last_message = "You are already holding the %s." % item.display_name
+			return false
+		if not hold_weapon(item.id):
+			return false
+		last_message = "You grip the %s. Attack +%d." % [item.display_name, weapon_attack_bonus()]
+		item_used.emit(item.id, 0)
 		return true
 	var line: String = ""
 	if item.effect != null:
@@ -719,6 +747,76 @@ func _is_outfit(entry: InventoryEntry) -> bool:
 ## box, so it takes space like anything else he carries. It is not a slot he
 ## wears from, and no other entry has a worn flag.
 
+# --- Weapon -------------------------------------------------------------
+## ONE HELD ITEM: the hero holds at most one weapon, and the fight reads its attack
+## bonus through Stats.attack(). A weapon is an item whose `custom_data` carries
+## "weapon": its own id and "attack_bonus": the points it adds, so a new weapon is
+## a .tres file and no line of code here. The held weapon sits outside the grid:
+## USE on a carried weapon holds it, and the one coming off goes back into the
+## bag, so a held weapon cannot be sold or dropped by accident.
+const WEAPON_KEY: String = "weapon"
+const ATTACK_BONUS_KEY: String = "attack_bonus"
+
+## The weapon in his hands, or an empty id for bare hands.
+var held_weapon: StringName = &""
+
+## The item a weapon is made of, or null for an id this build lacks or for an
+## item that is not a weapon. The key's value must be the item's own id, like an
+## outfit, so the file that names a weapon is the one that gets held.
+func _weapon_data(id: StringName) -> ItemData:
+	var item: ItemData = ItemDB.item(id)
+	if item == null or str(item.custom_data.get(WEAPON_KEY, "")) != String(id):
+		return null
+	return item
+
+func _is_weapon_id(id: StringName) -> bool:
+	return _weapon_data(id) != null
+
+func _is_weapon_item(item: ItemData) -> bool:
+	return item != null and _weapon_data(item.id) != null
+
+## The attack points the held weapon adds. Stats.attack() adds this to the hero's
+## own attack, so the battle and the status page read the same sum.
+func weapon_attack_bonus() -> int:
+	var item := _weapon_data(held_weapon)
+	if item == null:
+		return 0
+	return int(item.custom_data.get(ATTACK_BONUS_KEY, 0))
+
+## What the status page says under HELD: the weapon and the attack it adds.
+func held_weapon_text() -> String:
+	var item := _weapon_data(held_weapon)
+	if item == null:
+		return "BARE HANDS"
+	return "%s (+%d ATK)" % [item.display_name, weapon_attack_bonus()]
+
+## Hold a carried weapon. False for an id that is not a weapon or is not in the
+## bag. The weapon he was holding goes back into the grid; a bag with no room
+## for it refuses the swap and leaves everything as it was.
+func hold_weapon(id: StringName) -> bool:
+	last_message = ""
+	var next_item: ItemData = _weapon_data(id)
+	if next_item == null:
+		last_message = "That is not something you can hold."
+		return false
+	if id == held_weapon:
+		return true
+	if not has_item(id):
+		last_message = "You are not carrying the %s." % next_item.display_name
+		return false
+	var previous_item: ItemData = _weapon_data(held_weapon)
+	var previous: StringName = held_weapon
+	# The new weapon leaves the grid first, so its cells are free for the one
+	# coming off. A swap the bag still refuses puts both weapons back.
+	remove_item(id, 1)
+	held_weapon = id
+	if previous_item != null and add_item(previous_item, 1) > 0:
+		held_weapon = previous
+		add_item(next_item, 1)
+		last_message = "No room in the bag for the %s." % previous_item.display_name
+		return false
+	return true
+
 # --- Saving -------------------------------------------------------------
 func save_key() -> StringName:
 	return &"inventory"
@@ -731,11 +829,14 @@ func save_data() -> Dictionary:
 		if _is_outfit(entry):
 			continue
 		items.append(entry.to_dict())
+	# The held weapon is saved by id, not as an item: it is outside the grid, so
+	# a save never carries a second copy of it.
 	return {
 		"columns": columns,
 		"rows": rows,
 		"entries": items,
 		"outfit": String(outfit),
+		"weapon": String(held_weapon),
 	}
 
 func load_data(data: Dictionary) -> void:
@@ -758,6 +859,11 @@ func load_data(data: Dictionary) -> void:
 	outfit = StringName(str(data.get("outfit", DEFAULT_OUTFIT)))
 	if not _is_outfit_id(outfit):
 		outfit = DEFAULT_OUTFIT
+	# THE HELD WEAPON: an old save has no "weapon" key and a missing id means
+	# bare hands, so both load the way they always did.
+	held_weapon = StringName(str(data.get("weapon", "")))
+	if not _is_weapon_id(held_weapon):
+		held_weapon = &""
 	_place_outfit()
 	last_message = ""
 	capacity_changed.emit(columns, rows)

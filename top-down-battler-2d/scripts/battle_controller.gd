@@ -375,8 +375,9 @@ func opponent_turn():
 # --- Damage ------------------------------------------------------------------
 
 ## The two numbers the formula divides. The hero's are asked of the sheet, which
-## counts his level and Strength; an opponent brings his own in his data, so the
-## hero has one copy of each number and the status page shows that same copy.
+## counts his level, Strength and the one held weapon; an opponent brings his own
+## in his data, so the hero has one copy of each number and the status page shows
+## that same copy.
 func _attack_of(fighter) -> float:
 	var stats: Node = get_node_or_null("/root/Stats")
 	if stats != null and is_same(fighter, player_fighter):

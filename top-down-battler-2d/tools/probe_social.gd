@@ -33,6 +33,7 @@ func _ready() -> void:
 	await _check_standoff()
 	await _check_item()
 	await _check_many_items()
+	await _check_standoff_items()
 	await _check_leave()
 	await _check_fight()
 	await _check_failure()
@@ -269,6 +270,103 @@ func _check_many_items() -> void:
 	_want("the last page has the way back", _labels(box)[2], "BACK")
 	box._choose(&"back")
 	_want("BACK returns to the menu", _labels(box), ["FIGHT", "SOCIAL SKILLS", "USE ITEM", "LEAVE"])
+
+## THE TWO STANDOFF ITEMS, planned as the quirky pair: the water balloon adds its
+## bonus to the next phrase roll only, and the smoke bomb ends the standoff with
+## no fight and no mark.
+func _entry_of(id: StringName) -> InventoryEntry:
+	for entry in Inventory.entries():
+		if entry.item.id == id:
+			return entry
+	return null
+
+func _check_standoff_items() -> void:
+	Game.flags.clear()
+	Relations.reset_all()
+	Inventory.clear()
+	var scene: Node = await _open()
+	var npc: CharacterBody2D = scene.npcs[0]
+	var balloon: ItemData = ItemDB.item(&"water_balloon")
+	var smoke: ItemData = ItemDB.item(&"smoke_bomb")
+	_want("the water balloon is an item", balloon != null, true)
+	_want("the smoke bomb is an item", smoke != null, true)
+	if balloon == null or smoke == null:
+		return
+	# THE WATER BALLOON. It is listed in the standoff's item list, spent there, and
+	# the next phrase roll is easier by its bonus: a 7 that would fail CALM alone
+	# passes with the balloon behind it.
+	Inventory.add_item(balloon)
+	Inventory.add_item(smoke)
+	var usable_ids: Array[String] = []
+	for entry in Inventory.usable_entries():
+		usable_ids.append(String(entry.item.id))
+	print("PROBE social: bag USE ITEM is %s" % str(usable_ids))
+	_ok("neither is in the bag's or battle's usable list",
+		not usable_ids.has("water_balloon") and not usable_ids.has("smoke_bomb"))
+
+	scene.start_conversation(npc)
+	var box: Node = await _to_answers(scene)
+	box._choose(&"item")
+	_want("the standoff lists both standoff items", _labels(box),
+		["WATER BALLOON", "SMOKE BOMB", "BACK"])
+	var balloon_entry: InventoryEntry = _entry_of(&"water_balloon")
+	if balloon_entry == null:
+		_failed += 1
+		print("PROBE social *** the balloon is not in the bag ***")
+		return
+	box._choose(StringName("item:%d" % balloon_entry.uid))
+	_want("the balloon is spent", Inventory.count_item(&"water_balloon"), 0)
+	_want("the box says what the balloon did", String((box.get("_lines") as Array)[0]["text"]),
+		String(balloon.effect.message))
+	_want("the bonus is armed", scene.phrase_bonus(npc), 3)
+	# The line is read first, then the menu comes back under it.
+	await _to_answers(scene)
+	box._choose(&"social")
+	_want("the odds on the phrase list rise with it", _labels(box),
+		["CALM HIM\n70% CHANCE", "IMPRESS HIM\n50% CHANCE", "BACK"])
+	_want("and the roll line shows the balloon", box.top_text.text, "NEUTRAL (ROLL +3)")
+	scene._try_phrase(npc, PHRASES.CALM, 7)
+	_want("a 7 passes CALM with the balloon", Relations.affinity(ENEMY_NAME), 1)
+	_want("the phrase ends the standoff, no fight", scene.queued_battle.is_empty(), true)
+	_want("the bonus is spent on that roll", scene.phrase_bonus(npc), 0)
+	_want("the enemy stands down after the phrase", Game.can_fight_enemy(ENEMY_NAME), false)
+
+	# THE SMOKE BOMB. A fresh town and a fresh standoff with the same enemy, who is
+	# fightable again after the day turns: the bomb is spent, the standoff ends on
+	# its line, no battle is queued and no mark is written.
+	Game.flags.clear()
+	Relations.reset_all()
+	Inventory.clear()
+	Inventory.add_item(smoke)
+	scene = await _open()
+	npc = scene.npcs[0]
+	_want("the enemy can be fought again", Game.can_fight_enemy(ENEMY_NAME), true)
+	scene.start_conversation(npc)
+	box = await _to_answers(scene)
+	box._choose(&"item")
+	_want("the bag lists the smoke bomb", _labels(box), ["SMOKE BOMB", "BACK"])
+	var smoke_entry: InventoryEntry = _entry_of(&"smoke_bomb")
+	if smoke_entry == null:
+		_failed += 1
+		print("PROBE social *** the smoke bomb is not in the bag ***")
+		return
+	box._choose(StringName("item:%d" % smoke_entry.uid))
+	_want("the smoke bomb is spent", Inventory.count_item(&"smoke_bomb"), 0)
+	_want("the box says what the bomb did", String((box.get("_lines") as Array)[0]["text"]),
+		String(smoke.effect.message))
+	var presses: int = 0
+	while is_instance_valid(box) and box.is_displaying and presses < 10:
+		await _press(KEY_SPACE)
+		presses += 1
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var here: String = get_tree().current_scene.scene_file_path
+	print("PROBE social: after the smoke bomb the box is %s, queued fight %s, here '%s'" % [
+		box.is_displaying, scene.queued_battle.is_empty(), here])
+	_want("the standoff ends with no fight", scene.queued_battle.is_empty(), true)
+	_want("the enemy is not marked", Game.can_fight_enemy(ENEMY_NAME), true)
+	_want("the standoff moved nothing in the relationship", Relations.affinity(ENEMY_NAME), 0)
+	_ok("the hero stays in the town, not a battle", here.ends_with("overworld.tscn"))
 
 func _check_leave() -> void:
 	Game.flags.clear()

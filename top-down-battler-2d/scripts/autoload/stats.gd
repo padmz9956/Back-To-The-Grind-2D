@@ -22,8 +22,9 @@ extends Node
 ## THE FIGHT NUMBERS LIVE HERE TOO. attack() and defense() are built from the
 ## hero's level — the same 15 + 3 a level and 10 + 2 a level he used to carry in
 ## his own Dictionary, so the balance is unchanged — and attack() folds in
-## Strength. battle_controller.calculate_damage asks for both, and the pause
-## menu's status page reads the same two functions, so the page and the damage
+## Strength and the attack bonus of the one weapon in his hands
+## (Inventory.held_weapon). battle_controller.calculate_damage asks for both, and
+## the pause menu's status page reads the same two functions, so the page and the damage
 ## can never show different copies of the hero. The old attack, defense and
 ## speed fields are gone from Game.DEFAULT_PLAYER_STATS; the old speed had no
 ## caller at all, and the Speed attribute (dodge) replaced it on the page.
@@ -182,11 +183,14 @@ func grant_level_points(levels: int = 1) -> int:
 
 # --- The fight's numbers -------------------------------------------------
 
-## Attack for the hero's level, raised by Strength. One number, so the battle and
-## the status page read the same value instead of two that drift apart.
+## Attack for the hero's level, raised by Strength and by the one held weapon.
+## One number, so the battle, the skills screen and the status page read the same
+## value instead of three that drift apart.
 func attack() -> int:
 	var level_share: float = float(BASE_ATTACK + ATTACK_PER_LEVEL * (_hero_level() - 1))
-	return int(round(level_share * melee_multiplier()))
+	var bag: Node = get_node_or_null("/root/Inventory")
+	var weapon_bonus: int = int(bag.weapon_attack_bonus()) if bag != null else 0
+	return int(round(level_share * melee_multiplier())) + weapon_bonus
 
 ## Defense is level only. Endurance bends a hit through damage_resistance(), a
 ## separate multiplier in the formula, so adding it here would count it twice.

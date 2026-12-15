@@ -312,8 +312,8 @@ func _check_briefcase() -> void:
 	_want("the briefcase is used up", Inventory.count_item(&"bigger_briefcase"), 0)
 
 ## THE MART COUNTER, as a player meets it: the clerk's own stock on the counter
-## screen, a row for the vacation outfit, the whole list on screen without a
-## scroll, and the press that buys that suit.
+## screen, a row for the vacation outfit, a list longer than its window that
+## scrolls to the focused row, and the press that buys that suit.
 func _check_mart_counter() -> void:
 	var clerk = preload("res://scripts/world/shopkeeper.gd").new()
 	var screen: Control = preload("res://scripts/ui/shop_screen.gd").new()
@@ -327,6 +327,7 @@ func _check_mart_counter() -> void:
 		names.append(String(button.text))
 	_want("the counter lists every item the MART sells", names.size(), clerk.stock.size())
 	_ok("the counter has a row for the vacation outfit", names.has("Vacation Outfit"))
+	_ok("the counter has a row for the sledgehammer", names.has("Sledgehammer"))
 	clerk.free()
 
 	var row: Button = null
@@ -340,12 +341,22 @@ func _check_mart_counter() -> void:
 
 	Inventory.clear()
 	Wallet.set_balance(50000, &"probe")
-	# The list a shop really sells has to fit its window whole, so no row sits below
-	# a scroll where the player may not look for it.
+	# The shelf is longer than the counter's window, so the list has to scroll,
+	# and the row that takes the focus has to come fully into view: no row can sit
+	# below a scroll where the player may not find it.
 	var bar: VScrollBar = screen._scroll.get_v_scroll_bar()
-	print("PROBE bag: counter window %.0f px, list %.0f px" % [bar.page, bar.max_value])
-	_ok("the counter shows its whole list", bar.max_value <= bar.page)
 	row.grab_focus()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var row_rect: Rect2 = row.get_global_rect()
+	var view_rect: Rect2 = screen._scroll.get_global_rect()
+	print("PROBE bag: counter window %.0f px, list %.0f px, scroll %.0f, outfit row %.0f..%.0f in view %.0f..%.0f" % [
+		bar.page, bar.max_value, bar.value, row_rect.position.y, row_rect.end.y,
+		view_rect.position.y, view_rect.end.y])
+	_ok("the counter scrolls a list longer than its window", bar.max_value > bar.page)
+	_ok("the counter follows the focus to the last rows", bar.value > 0.0
+			and row_rect.position.y >= view_rect.position.y - 0.5
+			and row_rect.end.y <= view_rect.end.y + 0.5)
 
 	row.pressed.emit()
 	_want("the press buys the vacation outfit",

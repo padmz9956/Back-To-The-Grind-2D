@@ -10,6 +10,7 @@ extends "res://scripts/map_scene.gd"
 const OPTIONS := preload("res://scripts/world/interaction_options.gd")
 const PHRASES := preload("res://scripts/social/phrases.gd")
 const SOCIAL := preload("res://scripts/social/social_check.gd")
+const STANDOFF_ITEMS := preload("res://scripts/social/standoff_items.gd")
 
 # Every character owns its art: a 21x56 overworld body, a chest-up portrait drawn
 # at its own size, and the battle art plus stats that follow it into a fight.
@@ -90,6 +91,17 @@ const ITEMS_PER_PAGE: int = 2
 # reports Esc as "leave" from every list, so the owner needs to know whether
 # that means LEAVE the conversation or BACK to the menu.
 var _menu: StringName = &"standoff"
+
+## THE WATER BALLOON'S EDGE: the bonus the next phrase roll gets, armed by using
+## a water balloon in this standoff and spent on the next roll, whatever it says.
+## Zero when no balloon is behind him.
+var _phrase_bonus: int = 0
+
+## What a phrase roll is worth before the die: his standing with the enemy plus
+## any armed balloon. The phrase list and the roll both ask this, so the odds on
+## screen are the odds the die is judged by.
+func phrase_bonus(npc) -> int:
+	return Relations.roll_bonus(npc.opponent_name()) + _phrase_bonus
 
 # Spawn points in map pixels, the painted art's own grid. They are scaled to
 # world space at runtime, so changing the map's draw scale moves the spawns
@@ -302,7 +314,7 @@ func _ask_phrases(npc) -> void:
 	var npc_name: String = npc.opponent_name()
 	var level: int = int(Game.player_stats.get("level", 1))
 	var charisma: int = int(Stats.attribute(&"charisma"))
-	var bonus: int = Relations.roll_bonus(npc_name)
+	var bonus: int = phrase_bonus(npc)
 	var options: Array[Dictionary] = []
 	for phrase in PHRASES.all():
 		var odds: int = roundi(SOCIAL.chance(int(phrase["dc"]), level, charisma, bonus) * 100.0)
@@ -329,7 +341,9 @@ func _try_phrase(npc, phrase_id: StringName, forced_roll: int = 0) -> void:
 	var charisma: int = int(Stats.attribute(&"charisma"))
 	var roll: int = forced_roll if forced_roll > 0 else randi_range(1, SOCIAL.DIE)
 	var result: int = SOCIAL.judge(
-		roll, int(phrase["dc"]), level, charisma, Relations.roll_bonus(npc_name))
+		roll, int(phrase["dc"]), level, charisma, phrase_bonus(npc))
+	# A water balloon is good for one phrase roll, pass or fail.
+	_phrase_bonus = 0
 
 	# A hero who has grown talks his way out of more than a hero who has not:
 	# the goodwill a phrase earns grows with the level, a point every three.
@@ -368,15 +382,16 @@ func _try_phrase(npc, phrase_id: StringName, forced_roll: int = 0) -> void:
 	_say(npc, lines)
 
 # --- USE ITEM ---------------------------------------------------------------
-## The bag's usable items, two to a page, plus a way back. An empty bag says so
-## and returns to the menu rather than opening an empty list.
+## The bag's usable items and the two standoff items, two to a page, plus a way
+## back. An empty bag says so and returns to the menu rather than opening an
+## empty list.
 ##
 ## PAGES, NOT A CUT: the answer band holds three rows, so a bag with more than
 ## two usable items would lose the rest. MORE walks the pages, the last page's
 ## third row is BACK, and Esc is BACK on every page.
 func _ask_items(npc, page: int = 0) -> void:
 	_menu = &"items"
-	var entries: Array[InventoryEntry] = Inventory.usable_entries()
+	var entries: Array[InventoryEntry] = Inventory.standoff_entries()
 	if entries.is_empty():
 		_say(npc, [{"side": "left", "text": "You have nothing useful in the bag."}], true)
 		return
@@ -402,13 +417,25 @@ func _ask_items(npc, page: int = 0) -> void:
 		options.append({"id": &"back", "label": "BACK", "wide": true})
 	dialogue_box.ask(options)
 
-## Spend an item on the standoff. The bag does the work (Inventory.use_entry),
-## so an item behaves here exactly as it does in a fight, and the line it leaves
-## behind is the same one the battle would say.
+## Spend an item on the standoff. The bag does the work (Inventory.use_entry) for
+## an ordinary item, so it behaves here exactly as it does in a fight and leaves
+## the same line behind. A standoff item (scripts/social/standoff_items.gd) is
+## spent here: the water balloon arms a bonus for the next phrase roll and comes
+## back to the menu, while the smoke bomb ends the standoff on its last line with
+## no fight queued and no mark written.
 func _use_item(npc, uid: int) -> void:
 	var entry: InventoryEntry = Inventory.entry_by_uid(uid)
 	if entry == null:
 		_ask_items(npc)
+		return
+	var item: ItemData = entry.item
+	var ends: bool = STANDOFF_ITEMS.ends_standoff(item)
+	var bonus: int = STANDOFF_ITEMS.phrase_bonus(item)
+	if ends or bonus > 0:
+		Inventory.remove_item(item.id, 1)
+		if not ends:
+			_phrase_bonus = bonus
+		_say(npc, [{"side": "left", "text": STANDOFF_ITEMS.line(item)}], not ends)
 		return
 	Inventory.use_entry(entry)
 	_say(npc, [{"side": "left", "text": Inventory.last_message}], true)
