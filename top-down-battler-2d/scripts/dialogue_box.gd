@@ -327,11 +327,13 @@ func _place_cursor(button: Button) -> void:
 	_cursor.visible = true
 
 ## The first answer that can be picked: the first one itself may be locked.
+## The call is deferred, so the box or its answers may have closed or left the
+## tree before it runs: there is nothing to focus then.
 func _focus_first_choice() -> void:
-	if not asking:
+	if not asking or not is_inside_tree():
 		return
 	for button in _choice_buttons:
-		if not button.disabled:
+		if not button.disabled and button.is_inside_tree():
 			button.grab_focus()
 			return
 
