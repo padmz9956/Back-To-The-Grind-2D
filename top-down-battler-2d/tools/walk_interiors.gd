@@ -23,7 +23,7 @@ extends Node
 ## The grid, the flood and the route, shared with the play test.
 const GRID := preload("res://tools/walk_grid.gd")
 
-const SHOT_DIR := "/workspace/chats/d51f7dc8157b364d2a6a4c34/snapshots"
+const SHOT_DIR := "/tmp/grind-walk"
 
 ## How far from a spot its floor may be, in art px: a room is reached when its
 ## nearest standing spot is this close. World px scale with the map, so the same
@@ -40,8 +40,18 @@ const AREAS := [
 			["cage counter", Vector2(510, 620)],
 			# The aisle in front of the upper banks, and the same on the right: both
 			# stand clear of the machines, which are solid.
-			["slot aisle", Vector2(525, 422)],
-			["jackpot bank", Vector2(722, 422)],
+			            ["slot aisle", Vector2(525, 422)],
+            ["jackpot bank", Vector2(722, 422)],
+            # The walkways the old mask walled off: between the lower banks, right
+            # of the upper right bank, in the sports book, beside the booths, in
+            # front of the cage and the cash machines.
+            ["between lower banks", Vector2(622, 470)],
+            ["bank east aisle", Vector2(804, 340)],
+            ["sports book aisle", Vector2(615, 165)],
+            ["sports book south", Vector2(620, 215)],
+            ["booth aisle", Vector2(204, 240)],
+            ["cage front", Vector2(740, 695)],
+            ["cash machines", Vector2(860, 680)],
 			["west carpet", Vector2(300, 480)],
 			["roulette", Vector2(240, 430)],
 			["poker room", Vector2(120, 250)],
@@ -129,8 +139,17 @@ const AREAS := [
 			# The stamp desk's own station (office.gd STAMP_DESK), so the way to a
 			# desk he can work at is walked and not only flooded.
 			["stamp desk", Vector2(586, 443)],
-			["main floor", Vector2(620, 420)],
-			["west floor", Vector2(380, 500)],
+			            # Real floor: the old point (620, 420) sat on the right desk cluster.
+            ["main floor", Vector2(620, 470)],
+            ["main floor south", Vector2(440, 500)],
+            ["desk row aisle", Vector2(560, 326)],
+            # The floor the old mask boxes covered: above the bottom desks, in
+            # the east aisle by the printers, and the side of the boss's sofa.
+            ["desk aisle", Vector2(700, 495)],
+            ["east aisle", Vector2(800, 470)],
+            ["boss sofa side", Vector2(80, 240)],
+            ["kitchen doorway", Vector2(330, 450)],
+            ["west floor", Vector2(380, 500)],
 			["kitchen", Vector2(150, 480)],
 			# The alcove floor in front of the printer, not the desk cluster below it.
 			["printers", Vector2(900, 245)],

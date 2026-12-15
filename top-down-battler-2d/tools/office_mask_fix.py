@@ -18,26 +18,41 @@ SOLID = (255, 0, 255)
 # top, not the floor round it: the chairs and the aisle beside a table are what
 # the mask already blocks or what the hero walks, so they are left alone.
 #
-# The sofa by the left room is not in this list. It stands across the only way
-# into that room: the old mask let the hero cross it, and closing it leaves the
-# kitchen and the cafeteria with no door. Making the room's way in comes first.
+# These boxes were re-read off the picture cell by cell. The old boxes for the
+# sofa, the cafeteria table, the desk clusters and the right wall desk covered
+# the floor beside them, which felt like invisible walls.
+#
+# Run tools/map_ground_open.py first (its `open` rects clear the old floor
+# boxes), then this tool.
 FURNITURE = [
     (145, 155, 250, 200),   # the boss's desk
     (52, 52, 132, 132),     # the bookcase on the left wall
     (232, 52, 292, 132),    # the bookcase beside the window
-    (52, 288, 146, 332),    # the sofa in the boss's room
-    # The cafeteria table's top row is the only way into the kitchen beside it:
-    # the drawn doorway opens straight onto the table, so its body is blocked and
-    # that strip is left walkable, or the kitchen has no door at all.
-    (115, 514, 195, 560),   # the cafeteria table
+    (72, 320, 158, 356),    # the sofa in the boss's room
+    (158, 332, 186, 356),   # the stereo beside the sofa
+    (114, 520, 191, 566),   # the cafeteria table
+    (84, 527, 112, 581),    # cafeteria chair, west
+    (136, 500, 160, 522),   # cafeteria chair, north
+    (188, 530, 210, 581),   # cafeteria chair, east
+    (130, 562, 166, 597),   # cafeteria chair, south
+    # The two bins by the kitchen doorway stay walkable: they stand in the only
+    # gap between the kitchen and the main floor, and blocking them seals the room.
     (452, 100, 640, 167),   # the meeting table
     (565, 250, 690, 310),   # the filing cabinets
-    (430, 330, 520, 425),   # the middle desk cluster, left
-    (595, 330, 685, 425),   # the middle desk cluster, right
-    (855, 300, 955, 420),   # the desk cluster on the right wall
-    (440, 505, 560, 560),   # the reception desk
+    (444, 330, 521, 448),   # the middle desk cluster, left
+    (423, 384, 444, 436),   # the drawers beside the left cluster
+    (593, 360, 714, 448),   # the middle desk cluster, right
+    (651, 334, 680, 362),   # the north chair of the right cluster
+    (685, 336, 714, 362),   # the north wing of the right cluster
+    (573, 486, 670, 602),   # the noticeboard nook and its wall
+    (670, 526, 767, 602),   # the desk west of the lobby
+    (858, 512, 932, 602),   # the desk on the right wall by the lobby
+    (852, 298, 880, 322),   # the first printer on the right wall
+    (900, 298, 936, 322),   # the second printer
+    (876, 334, 944, 442),   # the desk cluster on the right wall
+    (836, 412, 858, 442),   # the chair of the right wall desk
+    (440, 507, 560, 588),   # the reception desk
     (612, 500, 648, 555),   # the water cooler
-    (60, 545, 125, 575),    # the two bins by the door
 ]
 
 

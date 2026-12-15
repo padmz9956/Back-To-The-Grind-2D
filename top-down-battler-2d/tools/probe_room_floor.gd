@@ -20,7 +20,7 @@ const ROOMS := [
 	}},
 	{"scene": "res://scenes/office.tscn", "points": {
 		"lobby": Vector2(480, 690), "reception": Vector2(500, 600),
-		"main floor": Vector2(640, 460), "meeting room floor": Vector2(430, 195),
+		"main floor": Vector2(640, 470), "meeting room floor": Vector2(430, 195),
 		"kitchen floor": Vector2(150, 470), "office kitchen east": Vector2(260, 470),
 	}},
 ]

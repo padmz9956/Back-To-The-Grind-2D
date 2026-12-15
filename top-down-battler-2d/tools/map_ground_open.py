@@ -81,10 +81,90 @@ MAPS = [
      "keep": [], "open": []},
     {"name": "casino", "art": "assets/maps/casino.png",
      "mask": "assets/maps/casinoMAGENTA.png", "mode": "thin",
-     "keep": [], "open": []},
+     "keep": [],
+     "open": [
+         # The walkways beside the slot banks: the mask walls the floor that runs
+         # along each bank's left and right side. The banks themselves stay solid
+         # (tools/casino_slots_mask.py paints them, tools/slot_banks.json lists them).
+         (440, 316, 448, 416),
+         (596, 316, 608, 416),
+         (796, 316, 812, 416),
+         (440, 468, 448, 492),
+         (596, 468, 608, 492),
+         (796, 468, 812, 552),
+         # Sports book: the floor round the seats and the high tables.
+         (512, 100, 624, 116),
+         (598, 116, 624, 214),
+         (512, 214, 624, 224),
+         (692, 88, 812, 107),
+         (692, 107, 714, 220),
+         (692, 192, 812, 220),
+         # The left booths stand on the tile walkway: only the seats are solid.
+         (28, 204, 196, 218),
+         (185, 218, 196, 272),
+         (216, 204, 252, 216),
+         (276, 192, 300, 216),
+         # Floor below the cashier cage, round the cash machines, and below the
+         # small cash counter on the left of the lobby.
+         (720, 680, 760, 712),
+         (784, 620, 794, 700),
+         (794, 654, 868, 700),
+         (852, 620, 868, 700),
+         (868, 620, 906, 634),
+         (360, 676, 472, 688),
+         # Floor above and below the velvet ropes between the lobby plants.
+         (368, 716, 450, 726),
+         (368, 752, 450, 756),
+         (627, 716, 737, 726),
+         (627, 752, 737, 768),
+     ]},
     {"name": "office", "art": "assets/maps/office.png",
      "mask": "assets/maps/officeMAGENTA.png", "mode": "thin",
-     "keep": [], "open": []},
+     "keep": [],
+     "open": [
+         # Stale mask rectangles sat on the main floor above the desk clusters,
+         # the reception desk, the bottom desks, the cafeteria table and the boss's
+         # sofa. These rects open only the floor: furniture is painted blocked by
+         # tools/office_mask_fix.py, which runs after this tool.
+         (368, 316, 700, 330),
+         (368, 330, 444, 344),
+         (424, 344, 444, 384),
+         (450, 330, 680, 334),
+         (686, 330, 700, 336),
+         (519, 336, 612, 344),
+         (592, 330, 651, 334),
+         (592, 334, 613, 360),
+         (635, 334, 651, 360),
+         # Above the reception counter.
+         (432, 480, 552, 507),
+         # Floor round the desks at the bottom of the main floor.
+         (624, 480, 724, 486),
+         (670, 486, 724, 526),
+         (828, 480, 932, 512),
+         (828, 512, 858, 602),
+         # Right of the kitchen wall and its doorway to the main floor.
+         (312, 368, 340, 564),
+         # Round the cafeteria table and its chairs. The two bins by the door are
+         # in the list too: they stand in the kitchen's only doorway, so the
+         # floor round them stays walkable.
+         (60, 500, 84, 600),
+         (209, 500, 240, 600),
+         (238, 552, 284, 596),
+         (108, 512, 136, 520),
+         (160, 512, 209, 520),
+         (191, 520, 209, 530),
+         # Above and beside the sofa and the stereo in the boss's room.
+         (60, 284, 192, 320),
+         (60, 320, 72, 356),
+         (158, 320, 186, 332),
+         (186, 320, 192, 356),
+         # Floor above the printers and left of the right wall desk.
+         (748, 316, 852, 344),
+         (804, 344, 852, 412),
+         (852, 322, 876, 368),
+         (880, 300, 902, 322),
+         (876, 322, 944, 334),
+     ]},
     {"name": "theodore_house", "art": "assets/maps/theodore_house.png",
      "mask": "assets/maps/theodore_houseMAGENTA.png", "mode": "thin",
      "keep": [], "open": []},
@@ -247,6 +327,7 @@ def open_map(map_spec):
                         grew += 1
             if grew == 0:
                 break
+        open_rect_cells(open_rects, kept_solid, in_rects, pixels, solid, opened, cols, rows)
         report(map_spec, mask, opened)
         return
 
@@ -294,20 +375,27 @@ def open_map(map_spec):
         if grew == 0:
             break
 
-    # A rect is a person's decision, so it clears every cell in it, solid on this
-    # grid or not: a thin line can sit under the solid threshold of the grid it
-    # is averaged on and still wall the walk in the game.
+    open_rect_cells(open_rects, kept_solid, in_rects, pixels, solid, opened, cols, rows)
+    report(map_spec, mask, opened)
+
+
+def open_rect_cells(open_rects, kept_solid, in_rects, pixels, solid, opened, cols, rows):
+    """Open every solid cell whose centre lies in an `open` rect of the map.
+
+    A rect is a person's decision, so it clears every cell in it, solid on this
+    grid or not: a thin line can sit under the solid threshold of the grid it
+    is averaged on and still wall the walk in the game. A cell with green paint
+    in it (a plant, grass) stays solid: open rects are for floor.
+    """
     for y in range(rows):
         for x in range(cols):
-            if kept_solid(x, y):
+            if not solid[y][x] or kept_solid(x, y):
                 continue
             if not in_rects(open_rects, x, y):
                 continue
             if any(c[1] > c[0] + 8 and c[1] > c[2] + 8 for c in pixels(x, y)):
                 continue
             opened.add((x, y))
-
-    report(map_spec, mask, opened)
 
 
 def report(map_spec, mask, opened):
