@@ -158,6 +158,26 @@ well. The table is `scripts/battle/enemy_loot.gd`, keyed by the enemy's name.
 
 `scripts/scene_manager.gd` names every area and opens the one a save points at.
 
+## Side missions
+
+### Takeda and the Family Blade
+
+Takeda, a samurai, stands on the grass beside the plaza in the town. Talk to him
+and he asks Theodore to find his lost family blade. The blade lies by the
+fountain in the city street. Bring it back and Takeda pays **$40**.
+
+- The item is the **Family Blade**, a 2x1 key item worth nothing. The bag says
+  what it really is: a butter knife with TAKEDA written on the handle in marker.
+- Takeda sees that it is a butter knife. Then he keeps believing it is his family
+  keepsake. He hangs it above the toaster and never washes it.
+- The mission has four states: not asked, asked, blade in the bag, done. The
+  rules ask the bag and `Game.flags` (`samurai_asked`, `samurai_done`), so no new
+  save block is needed. The pickup is the `FamilyBlade` node in `scenes/city1.tscn`
+  and saves itself as `pickup_family_blade`.
+- The lines and the rules are in `scripts/world/samurai_quest.gd`. The reward is
+  $40.00 and +5 goodwill with Takeda. He is talk-only and starts no fight.
+- The art comes from `tools/SamuraiNPC.png` through `tools/samurai_sprite.py`.
+
 ## The phone and the computer
 
 Press **C** for the phone. Every app reads live game state: the bank shows the
@@ -248,6 +268,10 @@ shopkeeper's `stock` or the mart's stock list.
 `{"standoff_escape": true}`, set `effect.message` to the line the player reads,
 and list it for sale.
 
+**A quest item:** set `key_item = true` and `category = 1` on the `.tres` so it
+cannot be sold or dropped, and place a `WorldPickup` in the area's scene with its
+`item_id` and a fixed `pickup_id`.
+
 ## Tests
 
 `tools/` holds probes: small scenes that build the real systems, check the
@@ -263,8 +287,8 @@ cp ../.tmp/pg.bak project.godot && rm -f tools_probe.gd tools_probe.gd.uid
 ```
 
 `PROBE ===== RESULT: 0 failed checks =====` is a pass. `probe_moves`,
-`probe_battle_payout`, `probe_bill_company`, `probe_needs`, `probe_social` and
-`playtest` cover the systems this document describes.
+`probe_battle_payout`, `probe_bill_company`, `probe_needs`, `probe_social`,
+`probe_samurai` and `playtest` cover the systems this document describes.
 
 ## Technical notes
 

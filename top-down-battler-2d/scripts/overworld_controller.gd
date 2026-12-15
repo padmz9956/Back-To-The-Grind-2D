@@ -11,6 +11,7 @@ const OPTIONS := preload("res://scripts/world/interaction_options.gd")
 const PHRASES := preload("res://scripts/social/phrases.gd")
 const SOCIAL := preload("res://scripts/social/social_check.gd")
 const STANDOFF_ITEMS := preload("res://scripts/social/standoff_items.gd")
+const SAMURAI_QUEST := preload("res://scripts/world/samurai_quest.gd")
 
 # Every character owns its art: a 21x56 overworld body, a chest-up portrait drawn
 # at its own size, and the battle art plus stats that follow it into a fight.
@@ -48,6 +49,18 @@ const BRAWLER_STATS := {
 const HOODLUM := {"body": HOODLUM_BODY, "portrait": HOODLUM_PORTRAIT, "enemy": HOODLUM_STATS}
 const BRAWLER := {"body": BRAWLER_BODY, "portrait": BRAWLER_PORTRAIT, "enemy": BRAWLER_STATS}
 
+# --- Takeda, the samurai with a side mission ---
+const TAKEDA_BODY := preload("res://assets/sprites/samurai_overworld.png")
+const TAKEDA_PORTRAIT := preload("res://assets/sprites/samurai_portrait.png")
+
+# Takeda talks only: no "enemy" block, so no fight follows his conversation. His
+# real lines come from the side mission each time he is spoken to; the starter
+# below only makes him someone the interact key can find.
+const TAKEDA := {"body": TAKEDA_BODY, "portrait": TAKEDA_PORTRAIT}
+const TAKEDA_CONVERSATION := [
+	{"side": "right", "text": "\"Hold, stranger.\""},
+]
+
 const HOODLUM_CONVERSATION := [
 	{"side": "right", "text": "\"Hold it. Past this fountain the streets get ugly.\""},
 	{"side": "left", "text": "\"Ugly is my specialty.\""},
@@ -75,6 +88,12 @@ var _sealed_notice: bool = false
 # The enemy the standoff menu belongs to, while it is open. Empty when nobody is
 # being talked to, which is also how a choice that arrives late is ignored.
 var _talking: CharacterBody2D = null
+
+# Takeda, while he is in the town, and the mission state his open talk is for.
+# The state is -1 when a dialogue that is not Takeda's is open, so closing a
+# standoff conversation can never finish his mission by accident.
+var _takeda: CharacterBody2D = null
+var _quest_state: int = -1
 
 # The frame the hero may act on again after a menu closes. The press that picks
 # LEAVE or FIGHT is still held on the next frame, and without this it would also
@@ -109,6 +128,8 @@ func phrase_bonus(npc) -> int:
 const PLAYER_SPAWN_MAP := Vector2(600, 500)
 const HOODLUM_SPAWN_MAP := Vector2(708, 484)
 const BRAWLER_SPAWN_MAP := Vector2(640, 660)
+# Takeda stands on the grass beside the plaza bench, right of the fountain.
+const TAKEDA_SPAWN_MAP := Vector2(660, 420)
 
 # --- Night lights -----------------------------------------------------------
 # Lamp posts and lit windows the village art already draws, in the painting's own
@@ -139,6 +160,8 @@ func _ready():
 
 	spawn_npc(_map_to_world(HOODLUM_SPAWN_MAP), "Hoodlum", HOODLUM_CONVERSATION, HOODLUM)
 	spawn_npc(_map_to_world(BRAWLER_SPAWN_MAP), "Street Fighter", BRAWLER_CONVERSATION, BRAWLER)
+	_takeda = spawn_npc(_map_to_world(TAKEDA_SPAWN_MAP), SAMURAI_QUEST.NPC_NAME,
+			TAKEDA_CONVERSATION, TAKEDA)
 
 func _place_night_lights() -> void:
 	for point in STREET_LAMPS:
@@ -147,7 +170,8 @@ func _place_night_lights() -> void:
 		add_light(point, WINDOW_RADIUS, CLOSING_HOUR)
 
 # A character's name, art and stats travel together; the presence of an "enemy"
-# block is also what makes them fight once the conversation ends.
+# block is also what makes them fight once the conversation ends. Without one
+# (Takeda) the NPC only talks. Returns the NPC so a controller can keep him.
 func spawn_npc(pos, name, conversation, look):
 	var npc_scene = load("res://scenes/npc.tscn")
 	var npc = npc_scene.instantiate()
@@ -156,10 +180,11 @@ func spawn_npc(pos, name, conversation, look):
 	npc.conversation.assign(conversation)
 	npc.sprite = look["body"]
 	npc.portrait = look["portrait"]
-	npc.battle_opponent_data = look["enemy"].duplicate(true)
+	npc.battle_opponent_data = look.get("enemy", {}).duplicate(true)
 
 	add_child(npc)
 	npcs.append(npc)
+	return npc
 
 func _process(_delta):
 	# Conversation owns the input while it is open
@@ -213,6 +238,15 @@ func _participant(name, texture) -> Dictionary:
 	return {"name": name, "texture": texture, "crop": texture.get_height(), "scale": 1.0}
 
 func start_conversation(npc):
+	# Takeda's side mission: his lines follow where the mission stands, and the
+	# ask or the hand-in happens when the last line has been read.
+	if npc == _takeda:
+		_quest_state = SAMURAI_QUEST.state()
+		dialogue_box.start_conversation({
+			"participants": _participants(npc),
+			"lines": SAMURAI_QUEST.lines_for(_quest_state),
+		})
+		return
 	var lines: Array = npc.conversation.duplicate(true)
 	# A beaten enemy still talks; only the fight waits for the clock. One last
 	# line says why nothing happens when the conversation ends, so the player is
@@ -460,6 +494,11 @@ func _say(npc, lines: Array, back_to_menu: bool = false) -> void:
 
 func _on_dialogue_finished():
 	_talking = null
+	# Takeda's talk is over: ask him, pay him, or hand the blade over, whichever
+	# the state the talk opened in calls for. Cleared first so nothing runs twice.
+	if _quest_state >= 0:
+		SAMURAI_QUEST.finish(_quest_state)
+		_quest_state = -1
 	if queued_battle.is_empty():
 		return
 	var opponent_data = queued_battle

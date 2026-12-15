@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"family_blade"
+display_name = "Family Blade"
+description = "Takeda's four-hundred-year-old family sword. It is a butter knife. The handle says TAKEDA in marker."
+tint = Color(0.752941, 0.760784, 0.796078, 1)
+glyph = "B"
+grid_size = Vector2i(2, 1)
+max_stack = 1
+category = 1
+value = 0
+usable = false
+key_item = true

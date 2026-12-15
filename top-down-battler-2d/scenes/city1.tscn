@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/city1_controller.gd" id="1_city"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
 [ext_resource type="Texture2D" path="res://assets/maps/city1.png" id="3_map"]
 [ext_resource type="Script" path="res://scripts/map_collision.gd" id="4_collision"]
 [ext_resource type="Texture2D" path="res://assets/maps/city1MAGENTA.png" id="5_mask"]
+[ext_resource type="PackedScene" path="res://scenes/world_pickup.tscn" id="6_pickup"]
 
 [node name="City1" type="Node2D"]
 script = ExtResource("1_city")
@@ -28,4 +29,9 @@ cell_px = 2
 
 [node name="Player" instance=ExtResource("2_player") parent="."]
 position = Vector2(60, 850)
+
+[node name="FamilyBlade" parent="." instance=ExtResource("6_pickup")]
+position = Vector2(1425, 1500)
+item_id = &"family_blade"
+pickup_id = &"family_blade"
 
