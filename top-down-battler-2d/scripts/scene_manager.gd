@@ -29,6 +29,7 @@ func _ready():
 		return
 	game.battle_started.connect(_on_battle_started)
 	game.battle_ended.connect(_on_battle_ended)
+	game.battle_fled.connect(_on_battle_fled)
 
 func _current_scene_path():
 	var scene = get_tree().current_scene
@@ -45,12 +46,22 @@ func _on_battle_ended(victory, _xp_gained):
 	if _current_scene_path() != BATTLE_SCENE:
 		return
 	if victory:
-		# The battle scene never sets a location, so Game.current_location still
-		# names the area the fight was picked in. The name banner stays quiet:
-		# the hero walked into this area already and never left it.
-		_game().skip_area_banner = true
-		open_current_area()
+		_leave_battle()
 	# Defeat stays in the battle scene so it can show the Game Over panel.
+
+## A run out of a fight: no win, no XP and no loot, but he is out of the battle
+## scene and back in the area he picked the fight in. The enemy was never marked
+## beaten, so he is still standing there and the hero can walk off.
+func _on_battle_fled():
+	if _current_scene_path() == BATTLE_SCENE:
+		_leave_battle()
+
+## Out of the battle scene and back into the area it was picked in. The battle
+## scene never sets a location, so Game.current_location still names that area.
+## The name banner stays quiet: he walked into the area already and never left it.
+func _leave_battle() -> void:
+	_game().skip_area_banner = true
+	open_current_area()
 
 ## Open the area Game.current_location names, with the player put back on their
 ## own spot. Used by a loaded save and by the end of a fight. An area this build

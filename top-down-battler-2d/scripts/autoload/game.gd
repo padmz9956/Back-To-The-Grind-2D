@@ -1,9 +1,14 @@
 extends Node
 
 signal location_changed(new_location)
-signal party_updated
+## The hero was put back in line: a load, a new run, the first frame. The
+## readouts redraw from this.
+signal hero_changed
 signal battle_started(opponent_data)
 signal battle_ended(victory, xp_gained)
+## He got out of a fight without winning it: SceneManager puts him back in the
+## area he was in. No XP, no loot, and the enemy is not marked beaten.
+signal battle_fled
 ## A level (or several) was gained: the battle shows it and the skill screen has
 ## the points waiting. `levels` is how many came at once.
 signal level_gained(level, levels)
@@ -60,26 +65,14 @@ func take_entry_point() -> Vector2:
 	entry_point = Vector2.INF
 	return point
 
-# Party members (people who can fight)
-var party = []
-
 func _ready():
-	bind_hero_to_party()
+	sync_hero()
 
-## The player is always party[0], and it is the same Dictionary, not a copy, so
-## a wound taken in battle, a level and a skill point all land on the one
-## fighter that the battle, the status page and the sheet read. A load calls it
-## too: JSON gives every key its own copy, so the saved party is a copy of the
-## saved hero until this puts them back together.
-func bind_hero_to_party() -> void:
-	if party.is_empty():
-		party.append(player_stats)
-	else:
-		party[0] = player_stats
-	# A load, a reset and the first frame all pass through here, so this is the
-	# one place the hero's moves are brought in line with his level.
+## Put the hero back in line after a load, a new run and the first frame: his
+## moves follow his level, and every readout is told to redraw.
+func sync_hero() -> void:
 	sync_moves()
-	party_updated.emit()
+	hero_changed.emit()
 
 # --- Moves ---------------------------------------------------------------
 ## Every move the hero has learned, in the order he learned them. A name this
@@ -222,21 +215,13 @@ func can_fight_enemy(enemy_name: String) -> bool:
 	# JSON gives a saved number back as a float, so the stored minute is cast.
 	return int(clock.total_minutes()) >= int(flags.get(_beaten_key(enemy_name), 0))
 
-func add_to_party(character_data):
-	party.append(character_data.duplicate(true))
-	emit_signal("party_updated")
-
-func remove_from_party(index):
-	if index >= 0 and index < party.size():
-		party.remove_at(index)
-		emit_signal("party_updated")
-
+## The hero as the battle reads him: player_stats itself and never a copy, so a
+## wound, a level and a skill point land on the one fighter the status page and
+## the sheet read too. Null when he has no health left to fight with.
 func get_active_fighter():
-	# Return the first living party member (a live reference, not a copy)
-	for member in party:
-		if int(member.current_hp) > 0:
-			return member
-	return null
+	if int(player_stats.current_hp) <= 0:
+		return null
+	return player_stats
 
 func start_battle(opponent_data):
 	pending_battle = opponent_data.duplicate(true)
@@ -244,14 +229,13 @@ func start_battle(opponent_data):
 
 func reset_run():
 	player_stats = DEFAULT_PLAYER_STATS.duplicate(true)
-	party.clear()
 	current_location = "overworld"
 	player_position = Vector2(160, 160)
 	flags.clear()
 	pending_battle = {}
 	entry_point = Vector2.INF
 	skip_area_banner = false
-	bind_hero_to_party()
+	sync_hero()
 	run_reset.emit()
 
 ## XP from a won fight or a finished task, after the Intelligence bonus. Returns
@@ -294,7 +278,3 @@ func check_level_up() -> int:
 		_learn_new_moves()
 		level_gained.emit(int(player_stats.level), levels)
 	return levels
-
-func heal_party():
-	for member in party:
-		member.current_hp = member.max_hp

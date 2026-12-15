@@ -18,6 +18,7 @@ extends Node2D
 const BATTLE_UI := preload("res://scripts/battle/battle_ui.gd")
 const MOVE_REGISTRY := preload("res://scripts/battle/move_registry.gd")
 const ENEMY_LOOT := preload("res://scripts/battle/enemy_loot.gd")
+const FLEE := preload("res://scripts/battle/flee_odds.gd")
 
 # There are no attack frames yet, so a hit is sold by sliding the whole sprite:
 # a lunge toward the other fighter, and a flinch away from whoever hit you.
@@ -66,9 +67,8 @@ func _ready():
 	_ui.move_chosen.connect(select_player_move)
 	_ui.item_chosen.connect(use_bag_entry)
 	_ui.title_requested.connect(_on_title_requested)
-	# Party and Run have no system behind them yet; the lines are the rules.
-	_ui.party_requested.connect(_notice.bind("There is no one else in the party!"))
-	_ui.run_requested.connect(_notice.bind("You cannot run from this fight!"))
+	_ui.run_requested.connect(try_to_run)
+	_ui.run_focused.connect(show_run_info)
 
 	Game.level_gained.connect(_on_level_gained)
 
@@ -106,7 +106,7 @@ func _anchor_to_feet(sprite: Sprite2D):
 func start_battle(opponent_data):
 	player_fighter = Game.get_active_fighter()
 	if player_fighter == null:
-		push_error("No living party member available to fight.")
+		push_error("The hero has no health left to fight with.")
 		return
 
 	opponent_fighter = opponent_data.duplicate(true)
@@ -186,10 +186,6 @@ func _on_fight_requested():
 	if _can_act():
 		_ui.show_moves()
 
-func _notice(text: String):
-	if _can_act():
-		_say(text)
-
 # The move list and the bag are menus you can back out of: B / Escape returns to
 # the command menu instead of trapping the player there.
 func _unhandled_input(event):
@@ -239,6 +235,57 @@ func use_bag_entry(entry: InventoryEntry) -> void:
 		return
 	await get_tree().create_timer(0.2).timeout
 	opponent_turn()
+
+# --- Running ---------------------------------------------------------------
+# RUN is a third way to spend a turn. The chance is level and Speed, and a try
+# that fails leaves the enemy his answer, so running is never free.
+
+## This fight's odds. An enemy with `no_flee` in his data refuses every try, so
+## his chance is zero and no roll can beat it.
+func _run_chance() -> float:
+	if opponent_fighter == null or bool(opponent_fighter.get("no_flee", false)):
+		return 0.0
+	var stats: Node = get_node_or_null("/root/Stats")
+	var speed: int = FLEE.START_SPEED if stats == null else int(stats.attribute(&"speed"))
+	return FLEE.chance(int(player_fighter.level), int(opponent_fighter.level), speed)
+
+## RUN's one line for a chance already worked out: the odds, or the refusal.
+## The focus and the press both say it, so the row can never promise one thing
+## and the roll use another.
+func _run_line(chance: float) -> String:
+	return "There is no way out of this fight!" if chance <= 0.0 else FLEE.label(chance)
+
+## The RUN row took the focus: say what it is worth before it is pressed.
+func show_run_info() -> void:
+	if _can_act():
+		_say(_run_line(_run_chance()))
+
+## `forced_roll` is for a probe, as on select_player_move: 0.0 or more replaces
+## the die. A success leaves the fight through Game.battle_fled; a failure costs
+## the turn and the enemy still swings.
+func try_to_run(forced_roll: float = -1.0) -> void:
+	if not _can_act():
+		return
+	var chance: float = _run_chance()
+	if chance <= 0.0:
+		_say(_run_line(chance))
+		return
+
+	turn_processing = true
+	_ui.set_menus_enabled(false)
+	var roll: float = randf() if forced_roll < 0.0 else forced_roll
+	if roll <= chance:
+		battle_active = false
+		_say("Got away!")
+		await get_tree().create_timer(0.9).timeout
+		if is_inside_tree():
+			Game.battle_fled.emit()
+		return
+
+	_say("You could not get away!")
+	await get_tree().create_timer(1.1).timeout
+	if is_inside_tree() and battle_active:
+		opponent_turn()
 
 # --- Turns -------------------------------------------------------------------
 

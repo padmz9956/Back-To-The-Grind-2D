@@ -2,7 +2,7 @@ extends Node
 
 ## Saves the run to user://savegame.json.
 ##
-## Two things go in the file: Game's own fields (stats, party, position,
+## Two things go in the file: Game's own fields (the hero's stats, position,
 ## location, flags) under their own keys, and a `systems` block holding whatever
 ## every other system asked to save.
 ##
@@ -37,7 +37,6 @@ func save_game():
 	var data = {
 		"version": SAVE_VERSION,
 		"player_stats": game.player_stats,
-		"party": game.party,
 		"position": {"x": game.player_position.x, "y": game.player_position.y},
 		"location": game.current_location,
 		"flags": game.flags,
@@ -75,12 +74,10 @@ func load_game():
 
 	if data.has("player_stats"):
 		game.player_stats = data["player_stats"]
-	if data.has("party"):
-		game.party = data["party"]
-	# The saved party holds a copy of the saved hero, not the hero itself. Without
-	# this the battle and the status page would read level 1 and full health while
-	# the sheet applied a level, a point or a wound to player_stats.
-	game.bind_hero_to_party()
+	# An older save also carries a "party" list with the hero as its only member.
+	# It is ignored: player_stats is that same hero, and it is the one copy every
+	# screen reads. sync_hero() then gives him the moves his level allows.
+	game.sync_hero()
 	if data.has("position"):
 		game.player_position = Vector2(data["position"]["x"], data["position"]["y"])
 	if data.has("location"):

@@ -1,108 +1,179 @@
-# Top Down Battler RPG
+# Back to the Grind: Per My Last Email
 
-A Pokemon-style top-down battler built in Godot 4.0 where people fight each other instead of creatures! Features grid-based movement, NPC interaction with dialogue, and a turn-based battle system.
+A top-down office-life RPG made with **Godot 4.8**. Theodore works a desk job,
+pays a bill every Sunday, eats, sleeps, and settles arguments in the street with
+his fists. The week is the pressure: a bill left unpaid grows.
 
-## How to Run
+## How to run
 
-1. Open Godot 4.0+
-2. Click "Import" and navigate to this folder (`top-down-battler-2d`)
-3. Click "Run" (F5) or use the Play button in the toolbar
+1. Install Godot **4.8** (the standard build; `project.godot` asks for it).
+2. Open the Project Manager, click **Import**, and pick this folder
+   (`top-down-battler-2d`).
+3. Press **F5**, or the Play button.
 
-No external assets required - all visuals use built-in ColorRect nodes!
+There is nothing to download. The art, the theme and the sound are already in
+`assets/` and `resources/`.
 
 ## Controls
 
-### Overworld
 | Key | Action |
 |-----|--------|
-| W/Up Arrow | Move Up |
-| S/Down Arrow | Move Down |
-| A/Left Arrow | Move Left |
-| D/Right Arrow | Move Right |
-| Space or Enter | Interact with NPCs/Objects |
+| W A S D, or the arrow keys | Walk |
+| Space or Enter | Talk, use, open |
+| Esc or Tab | Pause menu |
+| C | Phone |
+| Esc | Back out of a menu |
+| Mouse | Click any row |
 
-### Battle
-- Click on move buttons to select your attack
-- Turn order is automatic based on speed stats
+The options screen rebinds the keys. In a fight, the arrows and Enter pick
+**FIGHT**, **BAG** or **RUN**. A move row prints its power and hit chance, and
+the RUN row prints the chance of getting away.
 
-## Game Features
+## The week
 
-### Movement System (Pokemon-style)
-- Grid-based tile movement (32px tiles)
-- 4-directional walking with facing detection
-- Smooth animation between grid positions
-- Collision with walls and objects
+| System | What it does | Where the numbers are |
+|--------|--------------|-----------------------|
+| Clock | 24 game hours is 2 real hours at the default 5.0 speed | `scripts/autoload/game_clock.gd` |
+| Wallet | Money is whole cents. A new run starts with **$150**, and every payment lands on a statement | `scripts/autoload/wallet.gd` |
+| Bills | **$500** is due every Sunday at 12:00, from THE BILL COMPANY | `scripts/autoload/bills.gd` |
+| Desk job | The office, Monday to Friday 9:00–17:00: a 60-minute shift of three sheets, $18 a sheet and $7 for a perfect sheet. The third shift of a day pays half | `scripts/economy/stamp_job.gd` |
+| Needs | Food, drink and rest run from 0 to 100 and fall with the clock | `scripts/autoload/needs.gd` |
 
-### NPC Interaction
-- Walk up to NPCs and press Space/Enter
-- Dialogue system displays character names and lines
-- Some NPCs trigger battles when spoken to
-- Multiple dialogue lines per conversation
+**A missed bill costs money, then the house.** Each Sunday that arrives unpaid
+adds the new week's $500, a $50 late fee, and 5% interest on everything owed.
+After four missed Sundays the house is sealed by THE BILL COMPANY: no bed and no
+computer. The phone still works, so the BILLS app is the way back in. The desk
+computer takes a payment too.
 
-### Battle System (People vs People)
-- Turn-based combat like Pokemon but humans fighting
-- Stats: HP, Attack, Defense, Speed, Level, Experience
-- Move selection with different damage values:
-  - **Punch** (30 base power)
-  - **Kick** (40 base power)
-  - **Headbutt** (50 base power)
-  - **Elbow Strike** (45 base power)
-- Pokemon-style damage formula with level, stats, and random variance
-- XP rewards after victory
-- Level-up system that increases all stats
+**A low need is a warning.** Under 25 a meter turns red. With a meter at zero he
+walks at 80% speed and loses 2 HP every hour, down to 1 HP and never to zero.
+Food and drink come from items. Rest comes from the bed in Theodore's house: one
+night is eight hours, and the body pays for it.
 
-### Party System
-- Multiple characters can join your party
-- Active fighter is selected automatically
-- Party members heal between battles
+## Fighting people
 
-## Project Structure
+### Moves
+
+| Move | Power | Hit chance | Learned at |
+|------|-------|-----------|------------|
+| Punch | 30 | 95% | level 1 |
+| Kick | 40 | 85% | level 1 |
+| Elbow Strike | 46 | 80% | level 3 |
+| Headbutt | 55 | 72% | level 5 |
+| Haymaker | 65 | 55% | level 8 |
+
+- The table is `MOVES` in `scripts/battle/move_registry.gd`. The damage formula
+  is in the same file.
+- **A miss costs the turn.** A harder move hits harder and misses more often.
+- Four moves go into a fight. Every move he has learned stays in his pool.
+  **Pause menu → MOVES** puts one away and takes another out.
+- A level adds a move when it reaches that move's level.
+
+### Running away
+
+- 35% in an even fight.
+- Add 6% for every level he has over the enemy, take away 6% for every level
+  under.
+- Add 4% for every SPEED point over the starting 3.
+- The result stays between 5% and 90%. All of this is
+  `scripts/battle/flee_odds.gd`.
+- **Success:** he is back in the area. No XP, no loot, and the enemy is not
+  marked beaten, so he can walk off.
+- **Failure:** the try costs the turn, and the enemy still swings.
+- An opponent can refuse every try with `no_flee` in his own data.
+
+### The skill sheet
+
+`scripts/autoload/stats.gd` holds seven attributes. A level gives two points,
+and a point changes a live number:
+
+| Attribute | What it changes |
+|-----------|-----------------|
+| STRENGTH | Melee damage |
+| INTELLIGENCE | XP from every task and fight |
+| SPEED | Dodge chance, and the chance to run |
+| ENDURANCE | Max HP, damage taken, and stress |
+| CHARISMA | Shop prices, both ways |
+| WILLPOWER | Stress |
+| LUCK | Critical hits |
+
+### Loot
+
+A won fight pays $5 to $18 in whole dollars. One fight in four leaves an item as
+well. The table is `scripts/battle/enemy_loot.gd`, keyed by the enemy's name.
+
+## Places
+
+- **The town** (`overworld.tscn`) and **the city street** (`city1.tscn`), where
+  people stand and fights start.
+- **The office**, where the stamp desk and the computer are.
+- **The mart**, for food and drink.
+- **The casino**, for the slot machines.
+- **Theodore's house**, for the bed and the desk computer.
+
+`scripts/scene_manager.gd` names every area and opens the one a save points at.
+
+## The phone and the computer
+
+Press **C** for the phone. Every app reads live game state: the bank shows the
+wallet, the bills app pays what is owed, the calendar reads the clock, the map
+draws the town. The computer on the desk has mail and the same bill screen.
+
+## Saving
+
+`scripts/autoload/save_system.gd` writes JSON to the user save folder. Each
+system saves its own block: `game_clock`, `wallet`, `bills`, `needs`, `stats`,
+`inventory`, `relations`, `calendar_events` and `phone`. A save made before a
+system existed still loads: that system keeps its starting values.
+
+## Project layout
 
 ```
 top-down-battler-2d/
-├── project.godot          # Godot project configuration
-├── icon.svg               # Game window icon
-├── README.md              # This file
-├── scenes/                # Scene files (.tscn)
-│   ├── main_menu.tscn     # Title screen with New/Load/Quit
-│   ├── overworld.tscn     # Main game map with player and NPCs
-│   ├── battle.tscn        # Turn-based combat interface
-│   ├── player.tscn        # Player character template
-│   ├── npc.tscn           # NPC character template
-│   └── dialogue_box.tscn  # Dialogue UI overlay
-├── scripts/               # GDScript files (.gd)
-│   ├── main_menu.gd       # Menu logic and scene transitions
-│   ├── overworld_controller.gd  # Map management, NPC spawning
-│   ├── player_character.gd      # Movement and input handling
-│   ├── npc_character.gd         # NPC interaction and dialogue
-│   ├── battle_controller.gd     # Combat logic and turn management
-│   ├── dialogue_box.gd          # Text display system
-│   └── autoload/          # Global singletons (loaded at startup)
-│       ├── game.gd        # Game state, party, player stats
-│       └── save_system.gd # JSON-based save/load functionality
-├── assets/                # For future sprite/tile art
-│   ├── sprites/           # Character and object images
-│   └── tiles/             # Map tile graphics
+├── project.godot        # name, autoloads, input map, window
+├── scenes/              # 14 scenes: main menu, intro, the areas, the battle
+├── scripts/
+│   ├── autoload/        # the shared systems (see below)
+│   ├── battle/          # move table, loot table, run odds, battle screen
+│   ├── economy/         # the desk job, the shop, the slots
+│   ├── items/           # item data, the bag's entries, combining
+│   ├── social/          # phrases and the social check
+│   ├── time/            # the clock's schedules
+│   ├── ui/              # every screen and readout
+│   └── world/           # day and night, lights, doors
+├── tools/               # the probes and the play test
+├── resources/           # the retro theme, item resources, the night gradient
+└── assets/              # art, maps, menu images, audio
 ```
 
-## Autoloads (Global Singletons)
+## Autoloads
 
-Two scripts run throughout the entire game:
+Sixteen scripts run for the whole game, in this order:
 
-1. **Game** - Holds all global state including player stats, party members, current location, flags for story progression, and signals for scene transitions.
+1. **Game** - stats, moves, location, flags, the battle signals.
+2. **EventBus** - the one channel for events no system should own.
+3. **GameClock** - time, weekdays, seasons.
+4. **CalendarEvents** - the dates on the calendar.
+5. **Wallet** - the balance, the statement, the money chip.
+6. **Bills** - the Sunday bill, the late fees, the seal.
+7. **Needs** - food, drink, rest, and the meters on the street.
+8. **ItemDB** - every item in the game.
+9. **Inventory** - the bag and what it holds.
+10. **Stats** - the seven attributes and the fight numbers they make.
+11. **Relations** - how the people of the town feel about him.
+12. **SaveSystem** - collects each system's block and writes the file.
+13. **SceneManager** - opens an area, starts a fight, and brings him back.
+14. **Settings** - keys, volume, fullscreen, time scale.
+15. **PauseMenu** - the menu, BAG, STATUS, SKILLS, MOVES, SAVE, SETTINGS.
+16. **Phone** - the phone and its apps.
 
-2. **SaveSystem** - Handles saving/loading game data to JSON files in the user's save directory. Supports New Game and Load Game from the main menu.
+## Adding content
 
-## Adding Your Own Content
+**A move:** add a row to `MOVES` in `scripts/battle/move_registry.gd` with its
+power, its hit chance and the level that teaches it. Nothing else is needed.
 
-### Creating a New NPC
-1. Duplicate an existing NPC node in your overworld scene
-2. Set `npc_name` to their name
-3. Add dialogue lines to the `dialogue_lines` array
-4. Optionally set `triggers_battle = true` and provide `battle_opponent_data`
+**An enemy:** give him the fields the battle reads:
 
-### Creating a New Battle Opponent
-Provide a dictionary with these fields:
 ```gdscript
 {
     name: "Opponent Name",
@@ -111,33 +182,52 @@ Provide a dictionary with these fields:
     current_hp: 120,
     attack: 18,
     defense: 14,
-    speed: 11,
-    moves: ["Punch", "Kick", "Headbutt"]
+    texture: preload("res://assets/sprites/...png"),
+    moves: ["Punch", "Kick"],
+    no_flee: false,   # true and RUN always fails
 }
 ```
 
-### Adding New Moves
-Add the move and its power to the `MOVES` table in `scripts/battle/move_registry.gd`. Add the move name to any character's `moves` array.
+His pay and his drop go in `scripts/battle/enemy_loot.gd`, keyed by that exact
+name.
 
-## Future Enhancements (Ideas)
+**An item:** add it to `scripts/items/item_db.gd`, with its effect in
+`item_effect.gd` if it does something.
 
-- Sprite animations for walking/battle attacks
-- Tilemap-based level design with walls, doors, items
-- Multiple party members in battle (tag-team fights)
-- Inventory system for healing items and equipment
-- More complex NPC dialogue with branching choices
-- Boss battles with unique mechanics
-- Sound effects and background music
-- Visual damage numbers during combat
-- Status effects (poison, stun, etc.)
+## Tests
 
-## Technical Notes
+`tools/` holds probes: small scenes that build the real systems, check the
+numbers and print one result line. The play test walks the game. Run one like
+this, from inside `top-down-battler-2d/`:
 
-- Built for Godot 4.0+ using the new Scene format (.tscn)
-- Uses GDScript exclusively - no C++ modules required
-- No external dependencies or asset imports needed to run
-- Resolution: 640x480 with canvas_items stretch mode (scales to any window size)
+```
+cp project.godot ../.tmp/pg.bak
+sed -i '/^PauseMenu=/a SysProbe="*res://tools_probe.gd"' project.godot
+cp tools/probe_battle_payout.gd tools_probe.gd
+godot --headless --path .
+cp ../.tmp/pg.bak project.godot && rm -f tools_probe.gd tools_probe.gd.uid
+```
+
+`PROBE ===== RESULT: 0 failed checks =====` is a pass. `probe_moves`,
+`probe_battle_payout`, `probe_bill_company`, `probe_needs` and `playtest` cover
+the systems this document describes.
+
+## Technical notes
+
+- Godot 4.8, GDScript only. No C++ modules, no plugins.
+- The window is 640x480 with `canvas_items` stretch and `keep` aspect, so it
+  scales to any window without stretching the art.
+- The art is PNG in `assets/`, drawn at the size the game uses. The night tint
+  and the menu theme are `.tres` resources in `resources/`.
+- Game logic keeps out of the UI: the battle controller owns the turns and asks
+  `scripts/battle/` for its tables.
+
+## Not built yet
+
+- Spoken phrases as a second way through a fight. The phrase list and the social
+  check exist (`scripts/social/`), and the battle does not use them yet.
+- A party of other fighters. Theodore fights alone.
 
 ## License
 
-Free to use, modify, and distribute. Have fun making your own top-down battler!
+Free to use, modify, and distribute. Have fun making your own.

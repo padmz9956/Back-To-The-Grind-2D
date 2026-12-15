@@ -282,18 +282,6 @@ theme_override_styles/pressed = SubResource("SB_focus")
 theme_override_styles/focus = SubResource("SB_focus")
 text = "BAG"
 
-[node name="PartyButton" type="Button" parent="UI/CommandPanel/CommandGrid"]
-theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
-theme_override_colors/font_focus_color = Color(0.145, 0.141, 0.125, 1)
-theme_override_colors/font_hover_color = Color(0.145, 0.141, 0.125, 1)
-theme_override_colors/font_pressed_color = Color(0.145, 0.141, 0.125, 1)
-theme_override_font_sizes/font_size = 22
-flat = true
-theme_override_styles/hover = SubResource("SB_focus")
-theme_override_styles/pressed = SubResource("SB_focus")
-theme_override_styles/focus = SubResource("SB_focus")
-text = "PARTY"
-
 [node name="RunButton" type="Button" parent="UI/CommandPanel/CommandGrid"]
 theme_override_colors/font_color = Color(0.145, 0.141, 0.125, 1)
 theme_override_colors/font_focus_color = Color(0.145, 0.141, 0.125, 1)

@@ -64,6 +64,8 @@ func _ready() -> void:
 	await _test_beaten_enemy()
 	print("PROBE ===== SAVE AND LOAD OF A BEATEN MARK =====")
 	_test_beaten_save_round_trip()
+	print("PROBE ===== OLD SAVE THAT STILL HAS A PARTY LIST =====")
+	_test_old_save_with_party()
 	print("PROBE ===== MOVE TABLE =====")
 	_test_move_table()
 	print("PROBE ===== SKILL SHEET =====")
@@ -562,8 +564,7 @@ func _test_beaten_save_round_trip() -> void:
 	var key: String = "beaten:" + enemy_name
 	# A save of the player's own is put back afterwards, so the main menu is
 	# not left offering to load this test.
-	var had_save: bool = SaveSystem.has_save()
-	var old_save: String = FileAccess.get_file_as_string(SaveSystem.SAVE_PATH) if had_save else ""
+	var kept_save: Dictionary = _keep_save()
 
 	GameClock.advance_to(10, 0)
 	Game.flags.clear()
@@ -611,13 +612,75 @@ func _test_beaten_save_round_trip() -> void:
 	print("PROBE load: after the reload, one minute before the mark can fight %s, at the mark %s" % [
 		early, free])
 
-	if had_save:
-		var file: FileAccess = FileAccess.open(SaveSystem.SAVE_PATH, FileAccess.WRITE)
-		if file != null:
-			file.store_string(old_save)
-			file.close()
-	else:
+	_put_save_back(kept_save)
+
+## Keep the player's own save so a test that writes over it can put it back.
+func _keep_save() -> Dictionary:
+	var kept: Dictionary = {"had": SaveSystem.has_save(), "text": ""}
+	if kept["had"]:
+		kept["text"] = FileAccess.get_file_as_string(SaveSystem.SAVE_PATH)
+	return kept
+
+## Put back what _keep_save() took, or remove the test's own file when the
+## player had no save to lose.
+func _put_save_back(kept: Dictionary) -> void:
+	if not kept["had"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveSystem.SAVE_PATH))
+		return
+	var file: FileAccess = FileAccess.open(SaveSystem.SAVE_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(String(kept["text"]))
+		file.close()
+
+## A save written before the party was cut must still load. It carries a "party"
+## list; the loader ignores it now, and the hero comes from player_stats, which
+## is the one copy every screen reads.
+func _test_old_save_with_party() -> void:
+	var kept_save: Dictionary = _keep_save()
+	var kept_stats: Dictionary = Game.player_stats
+	var kept_position: Vector2 = Game.player_position
+	var kept_location: String = Game.current_location
+	var kept_flags: Dictionary = Game.flags
+
+	var saved_hero: Dictionary = Game.DEFAULT_PLAYER_STATS.duplicate(true)
+	saved_hero["level"] = 7
+	saved_hero["exp"] = 20
+	saved_hero["max_hp"] = 240
+	saved_hero["current_hp"] = 40
+	var file: FileAccess = FileAccess.open(SaveSystem.SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		_fails += 1
+		print("PROBE old save *** the file would not open ***")
+		return
+	file.store_string(JSON.stringify({
+		"version": 2,
+		"player_stats": saved_hero,
+		"party": [saved_hero.duplicate(true)],
+		"position": {"x": 300, "y": 220},
+		"location": "overworld",
+		"flags": {},
+		"systems": {},
+	}))
+	file.close()
+
+	var loaded: bool = SaveSystem.load_game()
+	var level: int = int(Game.player_stats["level"])
+	var hp: int = int(Game.player_stats["current_hp"])
+	var fighter: Variant = Game.get_active_fighter()
+	var same: bool = fighter is Dictionary and is_same(fighter, Game.player_stats)
+	print("PROBE old save: loaded %s, Lv.%d at %d HP, the fighter is player_stats %s" % [
+		loaded, level, hp, same])
+	if not loaded or level != 7 or hp != 40 or not same:
+		_fails += 1
+		print("PROBE old save *** the hero did not come back from player_stats ***")
+
+	# Put the run back, then the file the player had.
+	Game.player_stats = kept_stats
+	Game.player_position = kept_position
+	Game.current_location = kept_location
+	Game.flags = kept_flags
+	Game.sync_hero()
+	_put_save_back(kept_save)
 
 ## Open the conversation with real presses and walk it with presses again. The
 ## line count is checked against the conversation plus the refusal line.
@@ -943,15 +1006,15 @@ func _test_stats() -> void:
 		_fails += 1
 		print("PROBE sheet *** a spent point did not reach its system ***")
 
-	# The page, the battle and the sheet read one fighter. A load used to leave
-	# the party holding a copy, so this is checked with the loaded flag set.
+	# The page, the battle and the sheet read one fighter, and that fighter is
+	# player_stats itself, not a copy.
 	var hero: Variant = Game.get_active_fighter()
 	var one_hero: bool = hero is Dictionary and is_same(hero, Game.player_stats)
-	print("PROBE hero: party's fighter is player_stats %s, Lv.%d" % [
+	print("PROBE hero: the fighter is player_stats %s, Lv.%d" % [
 		one_hero, int(Game.player_stats["level"])])
 	if not one_hero:
 		_fails += 1
-		print("PROBE hero *** the party holds a copy of the hero ***")
+		print("PROBE hero *** the battle reads a copy of the hero ***")
 
 	# The status window a player opens: the same two numbers, the level and the
 	# attributes, with the three body meters on the same page.
@@ -1158,8 +1221,7 @@ func _test_payday() -> void:
 ## money owed, the deadline and the late state must all come from the disk.
 func _test_bills_save() -> void:
 	# A save of the player's own is put back afterwards, like the beaten-mark test.
-	var had_save: bool = SaveSystem.has_save()
-	var old_save: String = FileAccess.get_file_as_string(SaveSystem.SAVE_PATH) if had_save else ""
+	var kept_save: Dictionary = _keep_save()
 
 	Bills.reset_bills()
 	GameClock.advance_minutes(Bills.minutes_left())
@@ -1218,13 +1280,7 @@ func _test_bills_save() -> void:
 		_fails += 1
 		print("PROBE bills load *** the file did not bring the bill back ***")
 
-	if had_save:
-		var file: FileAccess = FileAccess.open(SaveSystem.SAVE_PATH, FileAccess.WRITE)
-		if file != null:
-			file.store_string(old_save)
-			file.close()
-	else:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveSystem.SAVE_PATH))
+	_put_save_back(kept_save)
 
 ## The sheet in one line, for the probe's own prints.
 func _sheet_text() -> String:

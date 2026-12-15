@@ -39,8 +39,8 @@ enum Kind {
 @export_multiline var message: String = ""
 
 ## Run the effect. `target` is the fighter using the item, which is how a potion
-## heals the party member who drank it mid-battle; left empty, the effect picks
-## the active fighter itself, which is what using an item from the bag does.
+## heals the fighter who drank it mid-battle; left empty, the effect picks the
+## hero himself, which is what using an item from the bag does.
 func apply(target: Dictionary = {}) -> String:
 	_apply_needs()
 	match kind:

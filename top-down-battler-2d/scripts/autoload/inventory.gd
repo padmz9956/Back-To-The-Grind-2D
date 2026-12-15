@@ -363,7 +363,7 @@ func merge_entries(target: InventoryEntry, source: InventoryEntry) -> int:
 ##
 ## `target` is the fighter using it: battle passes its own fighter so a potion
 ## heals the person who drank it, while the bag passes nothing and the effect
-## picks the active party member. That one parameter is the whole battle hook.
+## picks the hero. That one parameter is the whole battle hook.
 func use_entry(entry: InventoryEntry, target: Dictionary = {}) -> bool:
 	last_message = ""
 	if entry == null or entry.item == null:

@@ -49,9 +49,9 @@ func _connect_sources() -> void:
 
 	_game.xp_changed.connect(_on_xp_changed)
 	_game.level_gained.connect(_on_level_gained)
-	# A load and a new run both put the hero back together through this signal,
-	# so the readout of the last run never survives into the next one.
-	_game.party_updated.connect(refresh)
+	# A load and a new run both put the hero back through this signal, so the
+	# readout of the last run never survives into the next one.
+	_game.hero_changed.connect(refresh)
 	_stats.changed.connect(refresh)
 
 ## Redraw from Game and Stats. The XP is clamped to the level's target so a

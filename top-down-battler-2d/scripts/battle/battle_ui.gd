@@ -4,7 +4,7 @@ extends Node
 ## move list, the bag list and the game-over panel that live in battle.tscn.
 ##
 ## IT HOLDS NO RULE AND NO TIMER. It reports what the player picked —
-## fight_requested, bag_requested, party_requested, run_requested, move_chosen,
+## fight_requested, bag_requested, run_requested, run_focused, move_chosen,
 ## item_chosen, title_requested — and battle_controller decides what that means.
 ## Every wait, the turn order, the damage and the XP stay in the controller, so
 ## there is never a second clock running the fight.
@@ -19,8 +19,9 @@ extends Node
 
 signal fight_requested
 signal bag_requested
-signal party_requested
 signal run_requested
+## RUN took the focus: the controller says the odds, which only it knows.
+signal run_focused
 signal move_chosen(move_name)
 signal item_chosen(entry)
 signal title_requested
@@ -48,7 +49,6 @@ var _command_panel: Control = null
 var _command_grid: GridContainer = null
 var _fight: Button = null
 var _bag: Button = null
-var _party: Button = null
 var _run: Button = null
 var _move_panel: Control = null
 var _move_grid: GridContainer = null
@@ -79,7 +79,6 @@ func bind(ui_root: Control) -> void:
 	_command_grid = ui_root.get_node("CommandPanel/CommandGrid")
 	_fight = ui_root.get_node("CommandPanel/CommandGrid/FightButton")
 	_bag = ui_root.get_node("CommandPanel/CommandGrid/BagButton")
-	_party = ui_root.get_node("CommandPanel/CommandGrid/PartyButton")
 	_run = ui_root.get_node("CommandPanel/CommandGrid/RunButton")
 	_move_panel = ui_root.get_node("MovePanel")
 	_move_grid = ui_root.get_node("MovePanel/MoveGrid")
@@ -97,8 +96,10 @@ func bind(ui_root: Control) -> void:
 
 	_fight.pressed.connect(_on_fight_pressed)
 	_bag.pressed.connect(_on_bag_pressed)
-	_party.pressed.connect(_on_party_pressed)
 	_run.pressed.connect(_on_run_pressed)
+	# The row says its odds the moment it is under the cursor or the D-pad.
+	_run.focus_entered.connect(run_focused.emit)
+	_run.mouse_entered.connect(_run.grab_focus)
 	_title.pressed.connect(_on_title_pressed)
 
 # --- Message ------------------------------------------------------------
@@ -281,9 +282,6 @@ func _on_fight_pressed() -> void:
 
 func _on_bag_pressed() -> void:
 	bag_requested.emit()
-
-func _on_party_pressed() -> void:
-	party_requested.emit()
 
 func _on_run_pressed() -> void:
 	run_requested.emit()
