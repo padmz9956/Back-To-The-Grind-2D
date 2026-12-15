@@ -88,11 +88,12 @@ func _handle_interaction():
 # Portraits are whole chest-up art at its own size, so each side is handed over
 # at 1x and lands on the same baseline.
 func _start_conversation(purpose: StringName):
-	# The clerk always has a greeting (shopkeeper._ready fills an empty one), so
-	# the box is never asked for choices with nothing to answer.
-	var lines: Array[Dictionary] = shopkeeper.conversation
+	# He always has a set to give: his own lines when the node writes them, or
+	# the next of the cycling ones. Each conversation moves that count on, so a
+	# second visit is not the first visit again.
+	var lines: Array[Dictionary] = shopkeeper.next_greeting()
 	if purpose == PURPOSE_SMALL_TALK:
-		lines = shopkeeper.small_talk
+		lines = shopkeeper.next_small_talk()
 	# His face follows his suit: the portrait of the outfit he wears when it has
 	# one, the regular portrait otherwise.
 	var face: Texture2D = Inventory.hero_portrait()

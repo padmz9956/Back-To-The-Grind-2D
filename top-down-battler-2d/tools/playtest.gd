@@ -828,6 +828,35 @@ func _test_mart_counter() -> void:
 		_fails += 1
 		print("PROBE counter *** want only SMALL TALK, BUY, SELL and LEAVE ***")
 
+	# Every line he can say fits the box's narrow text field: a longer one would
+	# run under the answers.
+	var shop_script := preload("res://scripts/world/shopkeeper.gd")
+	var longest: int = 0
+	for sets: Array in [shop_script.GREETINGS, shop_script.SMALL_TALKS]:
+		for one_set: Array in sets:
+			for entry: Dictionary in one_set:
+				longest = maxi(longest, String(entry.get("text", "")).length())
+	print("PROBE clerk: %d greetings, %d small talks, longest line %d characters" % [
+		shop_script.GREETINGS.size(), shop_script.SMALL_TALKS.size(), longest])
+	if longest > 60:
+		_fails += 1
+		print("PROBE clerk *** a line is too long for the box ***")
+
+	# A second visit is not the first one: the greeting takes turns, and one of the
+	# turns names the shop it is said in.
+	var said: Array[String] = []
+	for _visit in 3:
+		var said_set: Array = clerk.call("next_greeting")
+		said.append(String((said_set[0] as Dictionary).get("text", "")))
+	var named: bool = false
+	var clerk_shop: String = String(clerk.get("shop_name"))
+	for spoken: String in said:
+		named = named or spoken.contains(clerk_shop)
+	print("PROBE clerk: three visits open %s, one names the %s: %s" % [str(said), clerk_shop, named])
+	if said.size() != 3 or said[0] == said[1] or said[1] == said[2] or not named:
+		_fails += 1
+		print("PROBE clerk *** the greeting does not take turns ***")
+
 	var buy: Button = _button(box, "BUY")
 	buy.grab_focus()
 	await _press(KEY_SPACE)

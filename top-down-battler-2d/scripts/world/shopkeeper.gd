@@ -34,9 +34,78 @@ const PORTRAIT := preload("res://assets/sprites/shop_owner_portrait.png")
 ## two plain choices, so a keeper without a shop still talks.
 @export var interaction_role: StringName = &"clerk"
 
-## What SMALL TALK says. Empty fills in the default exchange in _ready, the same
-## way conversation does.
+## What SMALL TALK says. Empty uses the cycling small talks below, so a shop can
+## still write its own and say the same thing every time.
 @export var small_talk: Array[Dictionary] = []
+
+## THE GREETING TAKES TURNS. A new run opens on the first set and each
+## conversation moves to the next, so a second visit is not the first visit
+## again; the last set wraps to the first. Nothing here is saved: a load starts
+## at the top, which is what a new run hears.
+##
+## HE HAS NO NAME, and nobody asks. The store is his whole life: he has been
+## Employee of the Month for eleven years because he is the only employee, and
+## "corporate" wants him to smile more. He says the worst things calmly, which
+## is the joke. A line stays under 60 characters: the box's text field is narrow
+## and a long line would run under the answers.
+const GREETINGS: Array = [
+	[
+		{"side": "right", "text": "\"Welcome to the %s. Everything is expired or cursed.\""},
+		{"side": "left", "text": "\"Which is cheaper?\""},
+		{"side": "right", "text": "\"The cursed. It is always on sale.\""},
+		{"side": "left", "text": "\"Why?\""},
+		{"side": "right", "text": "\"Because it keeps coming back. Talk, buy, or leave.\""},
+	],
+	[
+		{"side": "right", "text": "\"You again. Or not you. Everyone looks poor from here.\""},
+		{"side": "left", "text": "\"I bought coffee yesterday.\""},
+		{"side": "right", "text": "\"Then you are the coffee guy. That is your identity now.\""},
+		{"side": "right", "text": "\"Talk, buy, or leave. The coffee is where you left it.\""},
+	],
+]
+
+## SMALL TALK takes its own turns, counted apart from the greetings so browsing
+## the shelves does not use up the hellos.
+const SMALL_TALKS: Array = [
+	[
+		{"side": "left", "text": "\"Do you like this job?\""},
+		{"side": "right", "text": "\"Employee of the Month for eleven years.\""},
+		{"side": "left", "text": "\"That is impressive.\""},
+		{"side": "right", "text": "\"I am the only employee. It is a participation trophy.\""},
+	],
+	[
+		{"side": "right", "text": "\"You look like a man with a bill.\""},
+		{"side": "left", "text": "\"It is due Sunday.\""},
+		{"side": "right", "text": "\"They all are. This town runs on Sundays and regret.\""},
+	],
+	[
+		{"side": "left", "text": "\"I stamp paper for a living.\""},
+		{"side": "right", "text": "\"And I sell food nobody eats. We are basically doctors.\""},
+		{"side": "left", "text": "\"How?\""},
+		{"side": "right", "text": "\"We are not. That is the joke.\""},
+	],
+	[
+		{"side": "right", "text": "\"The briefcase holds more now.\""},
+		{"side": "left", "text": "\"It is the same briefcase.\""},
+		{"side": "right", "text": "\"It is a bigger briefcase. Read the label. It says bigger.\""},
+	],
+	[
+		{"side": "right", "text": "\"Corporate wants me to smile more.\""},
+		{"side": "left", "text": "\"And?\""},
+		{"side": "right", "text": "\"I smiled once. In 2019. It scared a child.\""},
+	],
+	[
+		{"side": "left", "text": "\"What is in the tupperware?\""},
+		{"side": "right", "text": "\"Food. Legally.\""},
+		{"side": "left", "text": "\"What does legally mean?\""},
+		{"side": "right", "text": "\"It means do not ask me again.\""},
+	],
+]
+
+## Which set the next conversation says. Not saved: a load starts at the first
+## of each, the same greeting a new run hears.
+var _greeting_visit: int = 0
+var _talk_visit: int = 0
 
 ## What he sells, by item id, in the order the counter lists it. Ids rather than
 ## ItemData resources so a .tres can be moved and the shop still finds it, and so
@@ -70,20 +139,41 @@ func _ready() -> void:
 		portrait = PORTRAIT
 	if npc_name == "Person":
 		npc_name = "Shop Owner"
-	if conversation.is_empty():
-		conversation.assign([
-			{"side": "right", "text": "\"Welcome to the %s. Have a look around.\"" % shop_name},
-			{"side": "left", "text": "\"Thanks.\""},
-			{"side": "right", "text": "\"Call me if you need anything.\""},
-		])
-	if small_talk.is_empty():
-		small_talk.assign([
-			{"side": "right", "text": "\"Quiet today. The coffee machine is winning.\""},
-			{"side": "left", "text": "\"I only came in for the coffee.\""},
-			{"side": "right", "text": "\"Then you are the only one with a plan.\""},
-		])
 	interaction_range = 90.0
 	super._ready()
+
+## He always has something to say, so the reach alone decides. The base class
+## asks whether `conversation` is filled, and on this clerk it is not: the
+## greeting comes from the cycling sets below.
+func on_interact(player_position, _player_facing) -> bool:
+	return global_position.distance_to(player_position) <= interaction_range
+
+## The greeting for this visit, moved on by one each time. A node with its own
+## `conversation` says that one every visit and never moves.
+func next_greeting() -> Array[Dictionary]:
+	if not conversation.is_empty():
+		return conversation
+	var lines: Array[Dictionary] = _set_lines(GREETINGS[_greeting_visit % GREETINGS.size()])
+	_greeting_visit += 1
+	for line: Dictionary in lines:
+		line["text"] = String(line["text"]).replace("%s", shop_name)
+	return lines
+
+## The small talk for this visit, on the small talk's own count.
+func next_small_talk() -> Array[Dictionary]:
+	if not small_talk.is_empty():
+		return small_talk
+	var lines: Array[Dictionary] = _set_lines(SMALL_TALKS[_talk_visit % SMALL_TALKS.size()])
+	_talk_visit += 1
+	return lines
+
+## One set as the box wants it, and a fresh copy each visit: the greeting fills
+## the shop's name into its own copy, so the table is never rewritten.
+func _set_lines(set_lines: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry: Variant in set_lines:
+		out.append((entry as Dictionary).duplicate(true))
+	return out
 
 ## The choices to offer the hero as he is now. The level is read at the moment
 ## the menu opens, not when the clerk was placed, so a level gained in a battle
