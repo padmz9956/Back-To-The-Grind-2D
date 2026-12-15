@@ -1,10 +1,12 @@
 """Block the casino furniture that the old mask boxes left on the floor.
 
 The casino mask carried big rectangles round the cash machines, the big safe,
-the lobby plants, the card tables and the brown sports book seats, so the hero
-stopped on plain floor beside them or walked over the seats. This tool paints
-each piece as its own tight rectangle, read off the picture in its own pixels,
-and leaves the floor round it to tools/map_ground_open.py.
+the lobby plants, the card tables, the sports book seats and the bar, so the
+hero stopped on plain floor beside them or walked over the seats, the bar, the
+stools and the ticket counter. It also left several drawn wall faces open and
+cut the hotel corridor in half with an old box for the east wall. This tool
+paints each piece as its own tight rectangle, read off the picture in its own
+pixels, and leaves the floor round it to tools/map_ground_open.py.
 
 Run tools/map_ground_open.py first (its `open` rects clear the old boxes), then
 tools/casino_slots_mask.py, then this tool:
@@ -44,10 +46,29 @@ FURNITURE = [
     (281, 429, 295, 447),   # stool, south east
     (287, 392, 299, 406),   # stool, north east
     (44, 485, 101, 583),    # poker table
-    (104, 498, 123, 568),   # poker stools
-    (161, 490, 298, 550),   # roulette table
+    (100, 492, 124, 580),   # poker stools
+    (160, 488, 301, 550),   # roulette table
     (219, 546, 298, 568),   # roulette stools
     (616, 118, 675, 200),   # the brown sports book seats
+    # Drawn wall faces the old mask left open, so the hero walked through them.
+    (216, 272, 362, 360),   # wall face and shelf below the west room booths
+    (362, 216, 388, 314),   # wall side and gap between the west room and the hall
+    (388, 216, 452, 313),   # chandelier wall face below the sealed nook
+    (452, 268, 504, 304),   # wainscot below the old box, right of the nook
+    # The sports book bar: both counters and every stool.
+    (502, 233, 611, 272),   # bar counter, west
+    (518, 266, 534, 289),   # bar stool, west 1
+    (549, 266, 566, 289),   # bar stool, west 2
+    (580, 266, 597, 289),   # bar stool, west 3
+    (675, 234, 771, 272),   # bar counter, east
+    (714, 266, 729, 289),   # bar stool, east
+    # The ticket counter on the left of the lobby.
+    (354, 608, 472, 676),   # its top and right arm
+    (354, 676, 456, 690),   # its front, left of the round end
+    # The bin in the hotel corridor, and the east wall with the restroom: its
+    # toilets stay behind the wall, and the corridor floor beside it is walkable.
+    (855, 257, 876, 284),   # corridor bin
+    (925, 72, 953, 412),    # east wall and restroom
 ]
 
 

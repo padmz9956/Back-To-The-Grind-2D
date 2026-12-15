@@ -86,11 +86,11 @@ MAPS = [
          # The walkways beside the slot banks: the mask walls the floor that runs
          # along each bank's left and right side. The banks themselves stay solid
          # (tools/casino_slots_mask.py paints them, tools/slot_banks.json lists them).
-         (440, 316, 448, 416),
-         (596, 316, 608, 416),
-         (796, 316, 812, 416),
-         (440, 468, 448, 492),
-         (596, 468, 608, 492),
+         (440, 316, 448, 420),
+         (596, 316, 608, 420),
+         (796, 316, 812, 420),
+         (440, 468, 448, 496),
+         (596, 468, 608, 496),
          (796, 468, 812, 552),
          # Sports book: the floor round the seats and the high tables. The brown
          # seats are painted solid by tools/casino_mask_fix.py.
@@ -117,11 +117,22 @@ MAPS = [
          # round them. tools/casino_mask_fix.py paints the tables and stools
          # back tight, and the brown seats in the sports book.
          (44, 356, 180, 444),
-         (188, 352, 284, 436),
+         (188, 352, 284, 440),
          (28, 488, 104, 596),
          (104, 568, 148, 596),
          (148, 496, 292, 596),
          (292, 568, 312, 596),
+         # Thin stops on plain floor: a line across the lobby tiles below the cash
+         # machines, a leftover strip left of the east lobby plant, the lip under
+         # the ticket counter's round end, and the floor its old box covered.
+         (784, 698, 868, 706),
+         (720, 712, 734, 716),
+         (456, 672, 480, 704),
+         (420, 688, 472, 700),
+         # The east half of the hotel corridor: an old box for the east wall and
+         # the restroom covered this floor. The restroom and its toilets stay
+         # solid (tools/casino_mask_fix.py paints the wall at x 925).
+         (892, 152, 925, 412),
          # Floor above and below the velvet ropes between the lobby plants.
          (368, 716, 450, 726),
          (368, 752, 450, 756),
