@@ -96,6 +96,10 @@ MAPS = [
          # seats are painted solid by tools/casino_mask_fix.py.
          (512, 100, 624, 116),
          (598, 116, 624, 214),
+         # Stale strip of mask above the east seats: the leather starts at y 120,
+         # and this strip made a collision cell one row up, so the hero stopped
+         # a cell short of the seats.
+         (616, 112, 681, 120),
          (512, 214, 624, 224),
          (692, 88, 812, 107),
          (692, 107, 714, 220),
