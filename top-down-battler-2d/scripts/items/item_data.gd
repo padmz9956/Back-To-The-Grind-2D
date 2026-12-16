@@ -1,6 +1,9 @@
 class_name ItemData
 extends Resource
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const ItemEffect := preload("res://scripts/items/item_effect.gd")
+
 ## One kind of thing the player can carry: what it is called, how many cells it
 ## takes in the bag, and what using it does.
 ##

@@ -1,5 +1,8 @@
 extends CanvasLayer
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The pause menu: a Pokémon-style column of options with a cursor arrow beside
 ## whichever one is selected, and a panel showing the clock, the money, the
 ## weekly bill and where the player is.

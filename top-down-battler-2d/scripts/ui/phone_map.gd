@@ -1,5 +1,8 @@
 extends Control
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The GPS app: a full-screen map of the two streets the game walks on, opened
 ## from the phone's home screen. The phone steps aside while this is up, so the
 ## map has the whole 640x480 page the way a real navigation screen fills a phone.

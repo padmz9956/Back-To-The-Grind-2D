@@ -1,6 +1,9 @@
 class_name WorldPickup
 extends Area2D
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const ItemData := preload("res://scripts/items/item_data.gd")
+
 ## Something lying on the map that the player can pick up: an item, a stack of
 ## one, standing in the world until collected.
 ##

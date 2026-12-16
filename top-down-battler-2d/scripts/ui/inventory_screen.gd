@@ -1,6 +1,12 @@
 class_name InventoryScreen
 extends Control
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const ItemData := preload("res://scripts/items/item_data.gd")
+const InventoryEntry := preload("res://scripts/items/inventory_entry.gd")
+const InventoryGrid := preload("res://scripts/ui/inventory_grid.gd")
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The bag: the grid, the things in it, and everything the player can do to them.
 ##
 ## A MVVM-ish split with Inventory: this screen never edits the bag directly. It

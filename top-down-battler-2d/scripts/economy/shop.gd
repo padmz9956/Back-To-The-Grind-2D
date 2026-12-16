@@ -1,6 +1,9 @@
 class_name Shop
 extends RefCounted
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const ItemData := preload("res://scripts/items/item_data.gd")
+
 ## The shop helper: money and inventory move together or not at all.
 ##
 ##     var shop := Shop.new()

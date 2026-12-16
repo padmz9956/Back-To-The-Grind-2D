@@ -44,8 +44,7 @@ func _ready():
 	_place_cursor.call_deferred(new_game_button)
 	_start_music()
 
-# The arrow marks the focused command; nothing else in the row is boxed, so the
-# artwork stays visible behind the text.
+# The arrow marks the focused command; nothing else in the row is boxed.
 func _on_button_focused(button: Button) -> void:
 	_place_cursor.call_deferred(button)
 

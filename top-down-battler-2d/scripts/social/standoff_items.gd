@@ -1,5 +1,8 @@
 extends RefCounted
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const ItemData := preload("res://scripts/items/item_data.gd")
+
 ## THE TWO ITEMS THAT ONLY WORK IN A STANDOFF: the water balloon and the smoke
 ## bomb, plus any later item made the same way.
 ##

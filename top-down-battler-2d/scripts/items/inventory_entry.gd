@@ -1,6 +1,9 @@
 class_name InventoryEntry
 extends RefCounted
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const ItemData := preload("res://scripts/items/item_data.gd")
+
 ## One stack sitting in the bag: which item, how many, where, and which way up.
 ##
 ## A separate object from ItemData because the same coffee can sit in two places
@@ -67,13 +70,13 @@ func to_dict() -> Dictionary:
 
 ## Null when the save names an item this build no longer has, so one deleted
 ## .tres cannot make an old save unloadable.
-static func from_dict(data: Dictionary) -> InventoryEntry:
+static func from_dict(data: Dictionary):
 	var item_id: StringName = StringName(str(data.get("id", "")))
 	var item: ItemData = ItemDB.item(item_id)
 	if item == null:
 		push_warning("Inventory: the save holds \"%s\", which is not an item any more." % item_id)
 		return null
-	var entry := InventoryEntry.new(item, int(data.get("quantity", 1)),
+	var entry = new(item, int(data.get("quantity", 1)),
 		Vector2i(int(data.get("x", 0)), int(data.get("y", 0))))
 	entry.uid = int(data.get("uid", 0))
 	return entry

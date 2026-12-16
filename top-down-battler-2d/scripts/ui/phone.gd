@@ -1,5 +1,8 @@
 extends CanvasLayer
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## Theodore's cellphone: a modern phone held up over the street screen, opened
 ## and closed with `phone` (C by default, rebindable in the options screen).
 ##

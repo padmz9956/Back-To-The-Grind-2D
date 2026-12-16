@@ -1,5 +1,8 @@
 extends Control
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The 777's slot machine on screen: three turning reels, one payline, and the
 ## credits, bet and win under the glass.
 ##

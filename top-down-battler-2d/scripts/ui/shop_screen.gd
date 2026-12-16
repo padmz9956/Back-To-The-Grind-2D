@@ -1,5 +1,9 @@
 extends Control
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const ItemData := preload("res://scripts/items/item_data.gd")
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The counter: what the clerk sells, and what he buys back.
 ##
 ## WHY ONE SCREEN WITH TWO MODES: BUY and SELL are the same list of rows with a

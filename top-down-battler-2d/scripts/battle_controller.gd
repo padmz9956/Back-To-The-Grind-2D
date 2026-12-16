@@ -1,5 +1,8 @@
 extends Node2D
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const InventoryEntry := preload("res://scripts/items/inventory_entry.gd")
+
 ## The battle's flow: who acts, when, and what it costs.
 ##
 ## This file is the turn state machine and nothing else. It owns the fighters,

@@ -1,5 +1,10 @@
 extends Node
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const ItemData := preload("res://scripts/items/item_data.gd")
+const CombineRecipe := preload("res://scripts/items/combine_recipe.gd")
+const CombineBook := preload("res://scripts/items/combine_book.gd")
+
 ## ItemDB — every ItemData in the game by id, plus the combine table.
 ##
 ## Autoloaded as `ItemDB`, before `Inventory`, because a save file stores item
