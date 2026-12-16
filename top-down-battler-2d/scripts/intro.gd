@@ -43,9 +43,9 @@ const BEAT_BEFORE_LINES: float = 0.7
 ## What he says, out loud and to himself. The box prints speech in quotes, so
 ## each line carries its own pair, the way every other conversation does.
 const LINES: Array[Dictionary] = [
-	{"side": "right", "text": "\"Sunday afternoon already. Where the heck did my weekend go?\""},
-	{"side": "right", "text": "\"Five hundred dollars, due next Sunday at noon. Should probably just go work all week.\""},
-	{"side": "right", "text": "\"Or maybe find another way for some cash. Either way, better get moving.\""},
+	{"side": "right", "text": "\"Sunday afternoon already. Where the fuck did my weekend go?\""},
+	{"side": "right", "text": "\"Five hundred dollars, due next Sunday at noon. Guess I could just work all week like a dumbass.\""},
+	{"side": "right", "text": "\"Or find another way to get some cash. Either way, I need to get moving.\""},
 ]
 
 @onready var dialogue_box = $DialogueBox
