@@ -144,8 +144,9 @@ and a point changes a live number:
 
 ### Loot
 
-A won fight pays $5 to $18 in whole dollars. One fight in four leaves an item as
-well. The table is `scripts/battle/enemy_loot.gd`, keyed by the enemy's name.
+A street win pays $5 to $18 in whole dollars. One fight in four leaves an item as
+well. Takeda's duel, the mission boss, pays $30 to $50 and drops no item. The
+table is `scripts/battle/enemy_loot.gd`, keyed by the enemy's name.
 
 ## Places
 
@@ -164,19 +165,43 @@ well. The table is `scripts/battle/enemy_loot.gd`, keyed by the enemy's name.
 
 Takeda, a samurai, stands on the grass beside the plaza in the town. Talk to him
 and he asks Theodore to find his lost family blade. The blade lies by the
-fountain in the city street. Bring it back and Takeda pays **$40**.
+fountain in the city street. Bring it back and the talk ends on his question:
+how should he repay you? The answer picks the ending.
 
 - The item is the **Family Blade**, a 2x1 key item worth nothing. The bag says
   what it really is: a butter knife with TAKEDA written on the handle in marker.
-- Takeda sees that it is a butter knife. Then he keeps believing it is his family
-  keepsake. He hangs it above the toaster and never washes it.
 - The mission has four states: not asked, asked, blade in the bag, done. The
-  rules ask the bag and `Game.flags` (`samurai_asked`, `samurai_done`), so no new
-  save block is needed. The pickup is the `FamilyBlade` node in `scenes/city1.tscn`
-  and saves itself as `pickup_family_blade`.
-- The lines and the rules are in `scripts/world/samurai_quest.gd`. The reward is
-  $40.00 and +5 goodwill with Takeda. He is talk-only and starts no fight.
-- The art comes from `tools/SamuraiNPC.png` through `tools/samurai_sprite.py`.
+  rules ask the bag and `Game.flags` (`samurai_asked`, `samurai_done`,
+  `samurai_outcome`, `samurai_duel_won`), so no new save block is needed. The
+  pickup is the `FamilyBlade` node in `scenes/city1.tscn` and saves itself as
+  `pickup_family_blade`.
+
+**The four endings** (`scripts/world/samurai_quest.gd`), asked through the
+dialogue box's answer grid:
+
+| Ending | What happens | Pay | Goodwill |
+|--------|--------------|-----|----------|
+| PLAY ALONG | He keeps believing. The blade goes above the toaster. | $40 | +5 |
+| TELL THE TRUTH | He already knows, and chooses to be a samurai anyway. | $20 | +2 |
+| BEG FOR IT | Only offered after the phrase is learned at the Spam Academy. One social roll (DC 12): great $80, good $50, bad $20. | $20 to $80 | +5, +4 or -2 |
+| DUEL | He challenges Theodore to prove it with his fists. | $30 to $50 fight loot and 60 XP | +3 |
+
+- **The duel** is the mission's optional boss fight: `TAKEDA_BOSS_STATS` in
+  `scripts/overworld_controller.gd` (level 4, 130 HP, `no_flee`). Winning writes
+  `samurai_duel_won` through the opponent's `win_flag`; `settle()` finishes the
+  mission when the town loads. A lost duel leaves the mission open and the blade
+  in the bag. His battle art is `assets/battle/takeda_front.png`, built from the
+  same drawing by `tools/samurai_battle.py`.
+- **BEG FOR IT** is the first request phrase. It is taught on the Spam Academy
+  page on the phone (WEB, then spam-academy.biz, then LEARN: BEG FOR IT). A
+  lesson phrase joins the phone's learned list but not the standoff SOCIAL
+  SKILLS list: it is offered only where an NPC holds something the hero wants.
+  Takeda's hand-in is the first such place. Phrase data and learning are in
+  `scripts/social/phrases.gd`.
+- Takeda never swears. The lines and the rules are in
+  `scripts/world/samurai_quest.gd`.
+- The town body and talk portrait come from `tools/SamuraiNPC.png` through
+  `tools/samurai_sprite.py`; the battle view through `tools/samurai_battle.py`.
 
 ## Sound
 
@@ -201,6 +226,10 @@ warning. Looping is set for mp3, ogg and wav files.
 Press **C** for the phone. Every app reads live game state: the bank shows the
 wallet, the bills app pays what is owed, the calendar reads the clock, the map
 draws the town. The computer on the desk has mail and the same bill screen.
+
+The Spam Academy site under WEB can teach **BEG FOR IT** as a free lesson. The
+phone's PHRASES app lists what Theodore knows and what is still locked, and a
+learned lesson moves from the locked list to the learned list.
 
 ## Saving
 

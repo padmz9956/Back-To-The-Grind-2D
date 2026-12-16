@@ -35,6 +35,14 @@ const TABLE: Dictionary = {
 		"item_chance": 0.25,
 		"items": [&"stale_donut", &"energy_drink"],
 	},
+	# Takeda's duel pays like a boss fight and never drops an item: the reward
+	# is his respect and enough cash to matter against the weekly bill.
+	&"Takeda": {
+		"min_cents": 3000,
+		"max_cents": 5000,
+		"item_chance": 0.0,
+		"items": [],
+	},
 }
 
 ## What an enemy with no block pays: $2 to $4 for every level he has. Small on

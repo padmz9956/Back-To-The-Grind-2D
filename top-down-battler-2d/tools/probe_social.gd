@@ -86,6 +86,17 @@ func _check_phrases() -> void:
 				print("PROBE social *** phrase %s has no %s ***" % [phrase["id"], key])
 	_ok("an unknown id is empty", PHRASES.by_id(&"nope").is_empty())
 
+	# A learned lesson joins the known list but never the standoff list: BEG FOR
+	# IT is a request phrase, said only when the NPC holds something he wants.
+	_want("BEG FOR IT starts unknown", PHRASES.is_learned(PHRASES.BEG), false)
+	_want("the lesson teaches it", PHRASES.learn(PHRASES.BEG), true)
+	_want("a learned phrase joins the known list", PHRASES.all().size(), 3)
+	_want("but not the standoff list", PHRASES.standoff().size(), 2)
+	_want("and leaves the locked list", PHRASES.locked().size(), 2)
+	_ok("the learned phrase is found by id", not PHRASES.by_id(PHRASES.BEG).is_empty())
+	Game.flags.clear()
+	_want("a cleared flag forgets the lesson", PHRASES.is_learned(PHRASES.BEG), false)
+
 # --- The roll ---------------------------------------------------------------
 func _check_roll() -> void:
 	_want("a level-1 hero adds nothing", SOCIAL.modifier(1, 3), 0)

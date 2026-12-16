@@ -40,6 +40,7 @@ func _ready() -> void:
 	_check_mail()
 	_check_phrases()
 	_check_web()
+	_check_academy_lesson()
 	_check_gps()
 	await _check_bank()
 	_check_live_after()
@@ -195,6 +196,39 @@ func _check_web() -> void:
 	_ok("the feed says who is off the street", feed.contains("off the street"))
 	_phone._back()
 	_phone._back()
+
+## The Spam Academy can teach BEG FOR IT: the lesson row appears, taking it
+## moves the phrase from the locked list to the learned one, and the academy
+## page counts it from then on.
+func _check_academy_lesson() -> void:
+	_phone._on_row(&"app:web")
+	_phone._on_row(&"site:academy")
+	_ok("the academy offers the beg lesson",
+		_texts(_phone._list).has("LEARN: BEG FOR IT"))
+	_ok("the lesson starts unknown", not PHRASES.is_learned(PHRASES.BEG))
+	_ok("the academy counts the phrases known first",
+		String(_phone._detail.get("body", "")).contains(
+			"You know %s" % RUN.count(PHRASES.all().size(), "phrase")))
+	_phone._on_row(&"learn:beg")
+	_ok("selecting the lesson teaches beg", PHRASES.is_learned(PHRASES.BEG))
+	var body: String = String(_phone._detail.get("body", ""))
+	_want("which adds one known phrase", PHRASES.all().size(), 3)
+	_ok("the academy counts the new phrase",
+		body.contains("You know %s" % RUN.count(PHRASES.all().size(), "phrase")))
+	_ok("and stops listing beg as still to learn", not body.contains("BEG FOR IT"))
+	_ok("the lesson row leaves the page",
+		not _texts(_phone._list).has("LEARN: BEG FOR IT"))
+	_phone._back()
+	_phone._on_row(&"app:phrases")
+	var texts: Array[String] = _texts(_phone._list)
+	_ok("the phrase app lists beg as learned", texts.has("BEG FOR IT"))
+	_phone._on_row(&"phrase:beg")
+	_ok("the learned phrase opens",
+		String(_phone._detail.get("body", "")).contains("DIFFICULTY"))
+	_phone._back()
+	_phone._back()
+	# Two BACKs leave the phrase list and land on the home screen with the phone
+	# still open, the state the GPS check next expects.
 
 ## The GPS app: the two overworlds, the places inside the chosen one, and the
 ## look around (zoom and pan) held inside its window. Interiors are not in the
