@@ -53,13 +53,32 @@ const BRAWLER := {"body": BRAWLER_BODY, "portrait": BRAWLER_PORTRAIT, "enemy": B
 const TAKEDA_BODY := preload("res://assets/sprites/samurai_overworld.png")
 const TAKEDA_PORTRAIT := preload("res://assets/sprites/samurai_portrait.png")
 
-# Takeda talks only: no "enemy" block, so no fight follows his conversation. His
-# real lines come from the side mission each time he is spoken to; the starter
-# below only makes him someone the interact key can find.
+# Takeda has no "enemy" block: no fight follows his talk unless the player
+# picks DUEL in his mission. His real lines come from the side mission each
+# time he is spoken to; the starter below only makes him someone the interact
+# key can find.
 const TAKEDA := {"body": TAKEDA_BODY, "portrait": TAKEDA_PORTRAIT}
 const TAKEDA_CONVERSATION := [
 	{"side": "right", "text": "\"Hold, stranger.\""},
 ]
+
+# Takeda's duel: the optional boss fight at the end of his mission. A level 4
+# boss, a step above the Street Fighter, and he never lets the hero run from a
+# matter of honor (no_flee). `win_flag` is written by the battle on a win, and
+# SAMURAI_QUEST.settle() finishes the mission when the town loads again.
+const TAKEDA_BOSS_STATS := {
+	"name": "Takeda",
+	"level": 4,
+	"max_hp": 130,
+	"current_hp": 130,
+	"attack": 13,
+	"defense": 10,
+	"speed": 11,
+	"moves": ["Kick", "Elbow Strike"],
+	"texture": preload("res://assets/battle/takeda_front.png"),
+	"no_flee": true,
+	"win_flag": "samurai_duel_won",
+}
 
 const HOODLUM_CONVERSATION := [
 	{"side": "right", "text": "\"Hold it. Past this fountain the streets get ugly.\""},
@@ -91,7 +110,9 @@ var _talking: CharacterBody2D = null
 
 # Takeda, while he is in the town, and the mission state his open talk is for.
 # The state is -1 when a dialogue that is not Takeda's is open, so closing a
-# standoff conversation can never finish his mission by accident.
+# standoff conversation can never finish his mission by accident. State.BLADE
+# while the talk is open is also what marks the answers as his: no other menu
+# is open in that state, so the choice handler can route them to the mission.
 var _takeda: CharacterBody2D = null
 var _quest_state: int = -1
 
@@ -162,6 +183,9 @@ func _ready():
 	spawn_npc(_map_to_world(BRAWLER_SPAWN_MAP), "Street Fighter", BRAWLER_CONVERSATION, BRAWLER)
 	_takeda = spawn_npc(_map_to_world(TAKEDA_SPAWN_MAP), SAMURAI_QUEST.NPC_NAME,
 			TAKEDA_CONVERSATION, TAKEDA)
+	# A duel won in the battle scene completes the mission the moment the town
+	# loads again: the battle only wrote the flag, this hands the blade over.
+	SAMURAI_QUEST.settle()
 
 func _place_night_lights() -> void:
 	for point in STREET_LAMPS:
@@ -242,10 +266,14 @@ func start_conversation(npc):
 	# ask or the hand-in happens when the last line has been read.
 	if npc == _takeda:
 		_quest_state = SAMURAI_QUEST.state()
-		dialogue_box.start_conversation({
+		var takeda_talk := {
 			"participants": _participants(npc),
 			"lines": SAMURAI_QUEST.lines_for(_quest_state),
-		})
+		}
+		# The hand-in ends on Takeda's question, with the endings as the answers.
+		if _quest_state == SAMURAI_QUEST.State.BLADE:
+			takeda_talk["choices"] = SAMURAI_QUEST.choices()
+		dialogue_box.start_conversation(takeda_talk)
 		return
 	var lines: Array = npc.conversation.duplicate(true)
 	# A beaten enemy still talks; only the fight waits for the clock. One last
@@ -295,6 +323,9 @@ func _ask_standoff(npc) -> void:
 ## One choice from the standoff menu, the phrase list or the item list.
 func _on_option_chosen(id: StringName) -> void:
 	_resume_frame = Engine.get_process_frames() + 1
+	if _quest_state == SAMURAI_QUEST.State.BLADE:
+		_on_takeda_choice(id)
+		return
 	var npc: CharacterBody2D = _talking
 	if npc == null:
 		dialogue_box.close()
@@ -328,6 +359,30 @@ func _on_option_chosen(id: StringName) -> void:
 		_:
 			dialogue_box.close()
 
+# --- TAKEDA'S ENDINGS ------------------------------------------------------
+## One answer from Takeda's BLADE talk. Esc (LEAVE) backs out and leaves the
+## mission open, so a talk can happen later. A real ending is applied once, then
+## its lines play and the talk closes on its own. The duel queues the boss fight
+## and its intro lines run before the battle starts.
+func _on_takeda_choice(id: StringName) -> void:
+	var npc: CharacterBody2D = _takeda
+	if npc == null:
+		dialogue_box.close()
+		return
+	# The answers are done with, whatever comes next: Esc closes the talk and
+	# leaves the mission open; an ending plays its lines and closes on its own.
+	_quest_state = -1
+	if id == &"leave":
+		dialogue_box.close()
+		return
+	var ending: Dictionary = SAMURAI_QUEST.choose_ending(String(id))
+	if ending.is_empty():
+		dialogue_box.close()
+		return
+	if bool(ending.get("battle", false)):
+		queued_battle = TAKEDA_BOSS_STATS
+	_say(npc, ending["lines"])
+
 # --- FIGHT ------------------------------------------------------------------
 func _start_fight(npc) -> void:
 	if not Game.can_fight_enemy(npc.opponent_name()):
@@ -350,7 +405,10 @@ func _ask_phrases(npc) -> void:
 	var charisma: int = int(Stats.attribute(&"charisma"))
 	var bonus: int = phrase_bonus(npc)
 	var options: Array[Dictionary] = []
-	for phrase in PHRASES.all():
+	# Only the standoff phrases: a request phrase (BEG FOR IT) belongs to a
+	# conversation where the NPC holds something the hero wants, not to an enemy
+	# with empty pockets.
+	for phrase in PHRASES.standoff():
 		var odds: int = roundi(SOCIAL.chance(int(phrase["dc"]), level, charisma, bonus) * 100.0)
 		options.append({
 			"id": StringName("phrase:" + String(phrase["id"])),
@@ -494,10 +552,12 @@ func _say(npc, lines: Array, back_to_menu: bool = false) -> void:
 
 func _on_dialogue_finished():
 	_talking = null
-	# Takeda's talk is over: ask him, pay him, or hand the blade over, whichever
-	# the state the talk opened in calls for. Cleared first so nothing runs twice.
+	# Takeda's talk is over. A NEW talk starts the mission and a reminder changes
+	# nothing; a BLADE talk closed without an answer hands nothing over, so only
+	# the ask is finished here. Cleared first so nothing runs twice.
 	if _quest_state >= 0:
-		SAMURAI_QUEST.finish(_quest_state)
+		if _quest_state != SAMURAI_QUEST.State.BLADE:
+			SAMURAI_QUEST.finish(_quest_state)
 		_quest_state = -1
 	if queued_battle.is_empty():
 		return

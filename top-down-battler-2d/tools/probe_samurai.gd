@@ -1,8 +1,9 @@
 extends Node
 
-## Checks Takeda's side mission: the Family Blade item, the four mission states
-## and their lines, the pickup by the city fountain, and the real talk in the
-## town through the dialogue box with real key presses.
+## Checks Takeda's side mission: the Family Blade item, the four mission states,
+## the four endings (play along, the truth, BEG FOR IT, the duel), the pickup by
+## the city fountain, and the real talks in the town through the dialogue box
+## with real key presses and real answers.
 ##
 ## HOW TO RUN, like tools/probe_social.gd:
 ##
@@ -15,6 +16,9 @@ extends Node
 var _failed: int = 0
 
 const SAMURAI := preload("res://scripts/world/samurai_quest.gd")
+const PHRASES := preload("res://scripts/social/phrases.gd")
+const SOCIAL := preload("res://scripts/social/social_check.gd")
+const ENEMY_LOOT := preload("res://scripts/battle/enemy_loot.gd")
 const NPC_NAME := "Takeda"
 const PICKUP_NODE := "FamilyBlade"
 ## The city's plaza fountain, in the art's own pixels: the blade lies a few steps
@@ -38,7 +42,7 @@ func _ready() -> void:
 		music.set_process(false)
 		music.stop()
 		await get_tree().create_timer(0.4).timeout
-	print("PROBE ===== RESULT: %d failed %s =====" % [_failed, "check" if _failed == 1 else "checks"])
+	print("PROBE ===== RESULT: %d failed %s ======" % [_failed, "check" if _failed == 1 else "checks"])
 	get_tree().quit()
 
 func _want(label: String, got: Variant, want: Variant) -> void:
@@ -92,12 +96,24 @@ func _all_lines_well_formed(lines: Array) -> bool:
 			return false
 	return true
 
-func _check_mission() -> void:
+func _fresh(blade: bool = false) -> void:
 	Game.reset_run()
 	Inventory.clear()
 	Relations.reset_all()
+	if blade:
+		Inventory.add_item(ItemDB.item(SAMURAI.ITEM_ID), 1)
+
+func _choice_ids() -> Array[String]:
+	var out: Array[String] = []
+	for option in SAMURAI.choices():
+		out.append(String(option["id"]))
+	return out
+
+func _check_mission() -> void:
+	_fresh()
 	_want("a new run starts before Takeda asks", SAMURAI.state(), SAMURAI.State.NEW)
 	_want("his name", SAMURAI.NPC_NAME, NPC_NAME)
+	_want("no ending is remembered yet", SAMURAI.outcome(), "")
 
 	var money: int = Wallet.get_balance()
 	var new_lines: Array = SAMURAI.lines_for(SAMURAI.State.NEW)
@@ -115,8 +131,7 @@ func _check_mission() -> void:
 	_want("still nothing paid", Wallet.get_balance(), money)
 
 	# The blade in the bag: Takeda sees what it really is, then keeps believing.
-	var blade: ItemData = ItemDB.item(SAMURAI.ITEM_ID)
-	Inventory.add_item(blade, 1)
+	_fresh(true)
 	_want("carrying the blade is its own state", SAMURAI.state(), SAMURAI.State.BLADE)
 	var blade_lines: Array = SAMURAI.lines_for(SAMURAI.State.BLADE)
 	_ok("the hand-in has lines", _all_lines_well_formed(blade_lines))
@@ -126,25 +141,121 @@ func _check_mission() -> void:
 	_ok("he calls the marker a sacred Sharpie", text.contains("sharpie"))
 	_ok("and still calls it his blade and his family's honor",
 		text.contains("my blade") and text.contains("family's honor"))
-	_ok("he hangs it above the toaster", text.contains("toaster"))
-	_want("the hand-in finishes the mission", SAMURAI.finish(SAMURAI.State.BLADE), "done")
+	_ok("the hand-in ends on his question", text.contains("repay you"))
+
+	# A closed box cannot pay by itself: the hand-in must pick an ending.
+	_want("a closed box hands nothing over", SAMURAI.finish(SAMURAI.State.BLADE), "")
+	_want("so the blade stays in the bag", Inventory.count_item(SAMURAI.ITEM_ID), 1)
+	_want("the endings before the lesson", _choice_ids(), ["play_along", "truth", "duel"])
+	_want("BEG FOR IT is refused before the lesson", SAMURAI.choose_ending(SAMURAI.BEG), {})
+	_want("and the mission is still open", SAMURAI.state(), SAMURAI.State.BLADE)
+
+	# --- PLAY ALONG ---
+	var play: Dictionary = SAMURAI.choose_ending(SAMURAI.PLAY_ALONG)
+	_want("play along is an ending", String(play.get("outcome", "")), SAMURAI.PLAY_ALONG)
 	_want("the blade leaves the bag", Inventory.count_item(SAMURAI.ITEM_ID), 0)
-	_want("the reward is paid in cents", Wallet.get_balance(), money + SAMURAI.REWARD_CENTS)
+	_want("the $40 is paid in cents", Wallet.get_balance(), money + SAMURAI.REWARD_CENTS)
 	_want("Takeda warms up to Theodore", Relations.affinity(NPC_NAME), SAMURAI.GOODWILL)
 	_want("the state is done", SAMURAI.state(), SAMURAI.State.DONE)
+	_want("the outcome is remembered", SAMURAI.outcome(), SAMURAI.PLAY_ALONG)
+	var play_text: String = _text_of(play.get("lines", []))
+	_ok("he hangs it above the toaster", play_text.contains("toaster"))
+	_ok("and calls it his family's honor", play_text.contains("family's honor"))
+	_ok("and the payment is announced", play_text.contains("$40.00"))
 	var done_lines: Array = SAMURAI.lines_for(SAMURAI.State.DONE)
+	var play_done: String = _text_of(done_lines)
 	_ok("the thank-you has lines", _all_lines_well_formed(done_lines))
 	_ok("and he still believes in the family blade",
-		_text_of(done_lines).contains("family blade") and _text_of(done_lines).contains("toaster"))
+		play_done.contains("family blade") and play_done.contains("toaster"))
 	_want("talking again changes nothing", SAMURAI.finish(SAMURAI.State.DONE), "")
+	_want("an ending cannot be picked twice", SAMURAI.choose_ending(SAMURAI.TRUTH), {})
 	_want("the reward is paid once", Wallet.get_balance(), money + SAMURAI.REWARD_CENTS)
 
-	# The mission rides in the save with every other flag.
+	# The mission and its ending ride in the save with every other flag.
 	SaveSystem.save_game()
 	Game.reset_run()
 	_want("a new run forgets the mission", SAMURAI.state(), SAMURAI.State.NEW)
+	_want("and the ending", SAMURAI.outcome(), "")
 	SaveSystem.load_game()
 	_want("the save remembers the mission", SAMURAI.state(), SAMURAI.State.DONE)
+	_want("and which ending it took", SAMURAI.outcome(), SAMURAI.PLAY_ALONG)
+
+	# --- TELL THE TRUTH ---
+	_fresh(true)
+	var truth: Dictionary = SAMURAI.choose_ending(SAMURAI.TRUTH)
+	_want("the truth is an ending", String(truth.get("outcome", "")), SAMURAI.TRUTH)
+	_want("it pays less", Wallet.get_balance(), Wallet.STARTING_BALANCE_CENTS + SAMURAI.TRUTH_CENTS)
+	_want("and warms him less", Relations.affinity(NPC_NAME), SAMURAI.TRUTH_GOODWILL)
+	_want("the state is done", SAMURAI.state(), SAMURAI.State.DONE)
+	_ok("Takeda already knew", _text_of(truth.get("lines", [])).contains("i know"))
+	_want("the blade is gone", Inventory.count_item(SAMURAI.ITEM_ID), 0)
+	var truth_done: String = _text_of(SAMURAI.lines_for(SAMURAI.State.DONE))
+	_ok("the truth thank-you is its own", truth_done.contains("regional manager"))
+	_ok("and differs from the play-along one", truth_done != play_done)
+
+	# --- BEG FOR IT ---
+	_fresh(true)
+	_want("the lesson starts unknown", PHRASES.is_learned(PHRASES.BEG), false)
+	_want("the academy can teach it", PHRASES.learn(PHRASES.BEG), true)
+	_want("a second lesson changes nothing", PHRASES.learn(PHRASES.BEG), false)
+	_want("BEG FOR IT joins the endings", _choice_ids(), ["play_along", "truth", "beg", "duel"])
+	var great: Dictionary = SAMURAI.choose_ending(SAMURAI.BEG, 20)
+	_want("a natural 20 begs great", int(great.get("result", -1)), SOCIAL.Result.GREAT)
+	_want("and pays $80", Wallet.get_balance(), Wallet.STARTING_BALANCE_CENTS + 8000)
+	_want("and warms him", Relations.affinity(NPC_NAME), 5)
+	_want("the beg ending is remembered", SAMURAI.outcome(), SAMURAI.BEG)
+	_ok("the plea is said", _text_of(great.get("lines", [])).contains("begging"))
+	_ok("and the payment is announced", _text_of(great.get("lines", [])).contains("$80.00"))
+	_want("the state is done", SAMURAI.state(), SAMURAI.State.DONE)
+	_want("the blade is gone", Inventory.count_item(SAMURAI.ITEM_ID), 0)
+
+	_fresh(true)
+	PHRASES.learn(PHRASES.BEG)
+	var good: Dictionary = SAMURAI.choose_ending(SAMURAI.BEG, 12)
+	_want("a 12 begs good", int(good.get("result", -1)), SOCIAL.Result.GOOD)
+	_want("and pays $50", Wallet.get_balance(), Wallet.STARTING_BALANCE_CENTS + 5000)
+	_want("and warms him less", Relations.affinity(NPC_NAME), 4)
+
+	_fresh(true)
+	PHRASES.learn(PHRASES.BEG)
+	var bad: Dictionary = SAMURAI.choose_ending(SAMURAI.BEG, 1)
+	_want("a 1 begs badly", int(bad.get("result", -1)), SOCIAL.Result.BAD)
+	_want("and pays $20", Wallet.get_balance(), Wallet.STARTING_BALANCE_CENTS + 2000)
+	_want("and cools him", Relations.affinity(NPC_NAME), -2)
+
+	# --- DUEL ---
+	_fresh(true)
+	var duel: Dictionary = SAMURAI.choose_ending(SAMURAI.DUEL)
+	_ok("the duel is a fight", bool(duel.get("battle", false)))
+	_want("the duel is named", String(duel.get("outcome", "")), SAMURAI.DUEL)
+	_want("the blade stays in the bag until it is won", Inventory.count_item(SAMURAI.ITEM_ID), 1)
+	_want("no money changes hands yet", Wallet.get_balance(), Wallet.STARTING_BALANCE_CENTS)
+	_want("the mission stays open", SAMURAI.state(), SAMURAI.State.BLADE)
+	_ok("the challenge is said", _text_of(duel.get("lines", [])).contains("guard yourself"))
+
+	# The battle writes the win flag on a won duel; the town settles it on load.
+	Game.set_flag(SAMURAI.DUEL_WON_FLAG, true)
+	_want("a won duel reads as done", SAMURAI.state(), SAMURAI.State.DONE)
+	_want("and names its ending", SAMURAI.outcome(), SAMURAI.DUEL)
+	_want("settling finishes the mission", SAMURAI.settle(), true)
+	_want("the blade leaves the bag", Inventory.count_item(SAMURAI.ITEM_ID), 0)
+	_want("the duel pays no extra cash here", Wallet.get_balance(), Wallet.STARTING_BALANCE_CENTS)
+	_want("Takeda respects the win", Relations.affinity(NPC_NAME), SAMURAI.DUEL_GOODWILL)
+	_want("settling twice changes nothing", SAMURAI.settle(), false)
+	# Beaten once is beaten for good: a spare blade cannot reopen the mission or
+	# the duel.
+	Inventory.add_item(ItemDB.item(SAMURAI.ITEM_ID), 1)
+	_want("a spare blade does not reopen the mission", SAMURAI.state(), SAMURAI.State.DONE)
+	_want("the duel cannot be picked again", SAMURAI.choose_ending(SAMURAI.DUEL), {})
+	_want("and the spare blade is left alone", Inventory.count_item(SAMURAI.ITEM_ID), 1)
+	Inventory.clear()
+	var duel_done: String = _text_of(SAMURAI.lines_for(SAMURAI.State.DONE))
+	_ok("the duel thank-you is its own", duel_done.contains("respect"))
+	_ok("and differs from the other endings", duel_done != truth_done and duel_done != play_done)
+
+	var takeda_loot: Dictionary = ENEMY_LOOT.table_for("Takeda", 4)
+	_want("the duel purse is its own table", int(takeda_loot.get("min_cents", 0)), 3000)
+	_want("and it tops out at $50", int(takeda_loot.get("max_cents", 0)), 5000)
 	Game.reset_run()
 
 # --- The pickup by the city fountain ----------------------------------------
@@ -216,6 +327,21 @@ func _read_to_end(box: Node, limit: int = 80) -> int:
 		presses += 1
 	return presses
 
+## Press through the lines until the answers are up, the way a player does. A
+## talk that ends without answers closes the box instead.
+func _to_answers(box: Node, limit: int = 80) -> int:
+	var presses: int = 0
+	while is_instance_valid(box) and box.is_displaying and not box.asking and presses < limit:
+		await _press(KEY_SPACE)
+		presses += 1
+	return presses
+
+func _choice_labels(box: Node) -> Array[String]:
+	var out: Array[String] = []
+	for button in box.get("_choice_buttons"):
+		out.append(String(button.text))
+	return out
+
 func _check_town() -> void:
 	Game.reset_run()
 	Inventory.clear()
@@ -229,7 +355,7 @@ func _check_town() -> void:
 	_want("the hoodlum is still first", String(scene.npcs[0].npc_name), "Hoodlum")
 	_want("the fighter is still second", String(scene.npcs[1].npc_name), "Street Fighter")
 	_want("his name", String(takeda.npc_name), NPC_NAME)
-	_want("he is talk only", takeda.battle_opponent_data.is_empty(), true)
+	_want("he has no street fight of his own", takeda.battle_opponent_data.is_empty(), true)
 	_ok("he has a body and a face", takeda.sprite != null and takeda.portrait != null)
 	_want("the body is his sprite", takeda.get_node("Sprite").texture, takeda.sprite)
 	var map: Sprite2D = scene.get_node("Map")
@@ -252,12 +378,28 @@ func _check_town() -> void:
 	await _read_to_end(box)
 	_want("no reward before the blade", Wallet.get_balance(), Wallet.STARTING_BALANCE_CENTS)
 
-	# With the blade in the bag he takes it and pays.
+	# With the blade in the bag the reveal plays, then Takeda asks his question.
 	var money: int = Wallet.get_balance()
 	Inventory.add_item(ItemDB.item(SAMURAI.ITEM_ID), 1)
 	await _talk_with_space(scene, takeda)
 	_want("the hand-in is his next talk", box.get("_lines"), SAMURAI.lines_for(SAMURAI.State.BLADE))
 	_ok("the butter knife line is said", _text_of(box.get("_lines")).contains("butter knife"))
+	await _to_answers(box)
+	_want("the hand-in ends on the answers", box.asking, true)
+	_want("the endings without the lesson", _choice_labels(box),
+		["PLAY ALONG", "TELL THE TRUTH", "DUEL"])
+	# Esc backs out of the answers and leaves the mission open.
+	box._choose(&"leave")
+	_want("Esc closes the box", box.is_displaying, false)
+	_want("and leaves the mission open", SAMURAI.state(), SAMURAI.State.BLADE)
+	# Talk again: the hand-in plays again and the answers come back.
+	await _talk_with_space(scene, takeda)
+	await _to_answers(box)
+	_want("the answers come back", _choice_labels(box),
+		["PLAY ALONG", "TELL THE TRUTH", "DUEL"])
+	# Play along through the real box.
+	box._choose(&"play_along")
+	_ok("playing along announces the payment", _text_of(box.get("_lines")).contains("$40.00"))
 	await _read_to_end(box)
 	_want("the blade is handed over", Inventory.count_item(SAMURAI.ITEM_ID), 0)
 	_want("the $40 is paid", Wallet.get_balance(), money + SAMURAI.REWARD_CENTS)
@@ -271,8 +413,33 @@ func _check_town() -> void:
 	await _read_to_end(box)
 	_want("the reward is paid once", Wallet.get_balance(), money + SAMURAI.REWARD_CENTS)
 
-	# Finding the blade before the first talk: the hand-in scene plays straight
-	# away, and he still pays once.
+	# Finding the blade before the first talk: the hand-in plays straight away;
+	# now beg for more, with the lesson learned first.
+	Game.reset_run()
+	Inventory.clear()
+	Relations.reset_all()
+	scene = await _open("res://scenes/overworld.tscn")
+	takeda = scene._takeda
+	box = scene.get_node("DialogueBox")
+	PHRASES.learn(PHRASES.BEG)
+	Inventory.add_item(ItemDB.item(SAMURAI.ITEM_ID), 1)
+	await _talk_with_space(scene, takeda)
+	_want("a found blade goes straight to the hand-in",
+		box.get("_lines"), SAMURAI.lines_for(SAMURAI.State.BLADE))
+	await _to_answers(box)
+	_want("the learned phrase joins the endings", _choice_labels(box),
+		["PLAY ALONG", "TELL THE TRUTH", "BEG FOR IT", "DUEL"])
+	box._choose(&"beg")
+	_ok("the plea is said", _text_of(box.get("_lines")).contains("begging"))
+	await _read_to_end(box)
+	_want("the beg ends the mission", SAMURAI.state(), SAMURAI.State.DONE)
+	_want("with the beg ending", SAMURAI.outcome(), SAMURAI.BEG)
+	var paid: int = Wallet.get_balance() - Wallet.STARTING_BALANCE_CENTS
+	_ok("the purse paid one of the three bands", [2000, 5000, 8000].has(paid))
+	_want("and the blade is gone", Inventory.count_item(SAMURAI.ITEM_ID), 0)
+	_want("no fight for a beg", scene.queued_battle.is_empty(), true)
+
+	# The duel: the answers are asked, then the mission's boss fight starts.
 	Game.reset_run()
 	Inventory.clear()
 	Relations.reset_all()
@@ -281,12 +448,35 @@ func _check_town() -> void:
 	box = scene.get_node("DialogueBox")
 	Inventory.add_item(ItemDB.item(SAMURAI.ITEM_ID), 1)
 	await _talk_with_space(scene, takeda)
-	_want("a found blade goes straight to the hand-in",
-		box.get("_lines"), SAMURAI.lines_for(SAMURAI.State.BLADE))
+	await _to_answers(box)
+	box._choose(&"duel")
+	_want("the duel queues the boss", String(scene.queued_battle.get("name", "")), "Takeda")
+	_want("who will not let him run", bool(scene.queued_battle.get("no_flee", false)), true)
+	_want("the blade is still his until the win", Inventory.count_item(SAMURAI.ITEM_ID), 1)
+	_ok("the challenge is said", _text_of(box.get("_lines")).contains("guard yourself"))
 	await _read_to_end(box)
-	_want("done from the first talk", SAMURAI.state(), SAMURAI.State.DONE)
-	_want("paid once, in full", Wallet.get_balance(),
-		Wallet.STARTING_BALANCE_CENTS + SAMURAI.REWARD_CENTS)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_ok("the duel opens the battle scene",
+		get_tree().current_scene.scene_file_path.ends_with("battle.tscn"))
+
+	# Once the duel is won, Takeda cannot be fought again. A won flag and even a
+	# spare blade in the bag leave only his thank-you talk: no answers, no fight.
+	Game.reset_run()
+	Inventory.clear()
+	Relations.reset_all()
+	Game.set_flag(SAMURAI.DUEL_WON_FLAG, true)
+	Inventory.add_item(ItemDB.item(SAMURAI.ITEM_ID), 1)
+	scene = await _open("res://scenes/overworld.tscn")
+	takeda = scene._takeda
+	box = scene.get_node("DialogueBox")
+	_want("a won duel settles when the town loads", SAMURAI.state(), SAMURAI.State.DONE)
+	_want("and takes the spare blade with it", Inventory.count_item(SAMURAI.ITEM_ID), 0)
+	await _talk_with_space(scene, takeda)
+	_want("the duel thank-you is his talk", box.get("_lines"), SAMURAI.lines_for(SAMURAI.State.DONE))
+	await _to_answers(box)
+	_want("the beaten Takeda offers no answers", box.asking, false)
+	_want("his talk closes with no fight queued", scene.queued_battle.is_empty(), true)
 
 func _press(key: Key) -> void:
 	var down := InputEventKey.new()

@@ -450,6 +450,12 @@ func end_battle(victory):
 		# is what hands the area back, so the enemy standing there is already
 		# marked when the player walks up to him again.
 		Game.mark_enemy_beaten(String(opponent_fighter.name))
+		# An opponent can name a flag to write on a win. Takeda's duel uses it
+		# so his mission can tell a won duel from a lost one without the battle
+		# knowing what a mission is.
+		var win_flag: String = str(opponent_fighter.get("win_flag", ""))
+		if not win_flag.is_empty():
+			Game.set_flag(win_flag, true)
 		_ui.refresh_player(player_fighter)
 
 		await get_tree().create_timer(0.8).timeout

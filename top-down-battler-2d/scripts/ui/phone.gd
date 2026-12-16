@@ -302,8 +302,8 @@ func _open_app(app: StringName) -> void:
 	UiSound.play(UiSound.SELECT)
 	_render()
 
-func _show_page(title: String, body: String) -> void:
-	_detail = {"kind": &"page", "title": title, "body": body}
+func _show_page(title: String, body: String, actions: Array[Dictionary] = []) -> void:
+	_detail = {"kind": &"page", "title": title, "body": body, "actions": actions}
 	UiSound.play(UiSound.SELECT)
 	_render()
 
@@ -330,7 +330,16 @@ func _on_row(id: StringName) -> void:
 	elif key.begins_with("site:"):
 		var site := _find(SITES, id)
 		if not site.is_empty():
-			_show_page(String(site["title"]), _site_body(site))
+			if StringName(site["kind"]) == &"academy":
+				# The academy page can teach: a row for every lesson still open.
+				_show_page(String(site["title"]), _academy_page(), _academy_actions())
+			else:
+				_show_page(String(site["title"]), _site_body(site))
+	elif key.begins_with("learn:"):
+		# One lesson taken: the phrase joins the known list and the academy
+		# page is rebuilt with one fewer lesson on it.
+		if PHRASES.learn(StringName(key.trim_prefix("learn:"))):
+			_show_page("SPAM ACADEMY", _academy_page(), _academy_actions())
 	elif key.begins_with("phrase:"):
 		var phrase := PHRASES.by_id(StringName(key.trim_prefix("phrase:")))
 		if not phrase.is_empty():
@@ -358,6 +367,10 @@ func _render() -> void:
 		_build_header(_app_title())
 		if _detail.get("kind", &"") == &"page":
 			_add_card(String(_detail["title"]), String(_detail["body"]))
+			# A page can bring its own action rows (the academy's lessons).
+			for action in _detail.get("actions", []):
+				_add_row(String(action["label"]), String(action["sub"]),
+						StringName(action["id"]))
 		else:
 			match _app:
 				&"texts":
@@ -992,6 +1005,21 @@ func _academy_page() -> String:
 		lines.append("%d  %s" % [index + 1, String(locked[index]["label"])])
 		lines.append("   %s" % String(locked[index]["how"]))
 	return "\n".join(lines)
+
+## The academy's lessons: one row per phrase that has a lesson and is not
+## learned yet. FLIRT and DROP THE SUBJECT have no lesson in this build, so they
+## stay teasers in the page body.
+func _academy_actions() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for phrase in PHRASES.LEARNABLE:
+		if PHRASES.is_learned(phrase["id"]):
+			continue
+		out.append({
+			"label": "LEARN: %s" % String(phrase["label"]),
+			"sub": "FREE LESSON. SELECT TO ENROLL.",
+			"id": StringName("learn:" + String(phrase["id"])),
+		})
+	return out
 
 ## The feed: his day in the town, from the clock, the statement, the flags of the
 ## people he has talked down and the phrase table.

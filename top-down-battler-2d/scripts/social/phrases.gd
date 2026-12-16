@@ -1,29 +1,42 @@
 extends RefCounted
 
-## The phrases Theodore knows from the start, and what each one does to the person
-## he is talking to.
+## The phrases Theodore knows, and what each one does to the person he is talking
+## to.
 ##
-## A phrase is data, not a branch: the enemy menu lists every entry here, the
-## roll in social_check.gd judges it, and this table says what a good or a bad
-## result is worth. A phrase learned later is one more entry plus a line in the
-## hero's known list, with no change to the menu.
+## A phrase is data, not a branch: a menu lists every entry here, the roll in
+## social_check.gd judges it, and this table says what a good or a bad result is
+## worth. A phrase learned later is one more entry plus a line in the hero's
+## known list, with no change to the menu.
 ##
-## TWO PHRASES, TWO WAYS TO TALK: CALM HIM is the safe one — an easy roll, a
-## small gain, a small loss. IMPRESS HIM is the gamble — a hard roll, twice the
-## goodwill, twice the damage to the relationship when it lands wrong.
+## TWO PHRASES, TWO WAYS TO TALK, AT THE START: CALM HIM is the safe one — an
+## easy roll, a small gain, a small loss. IMPRESS HIM is the gamble — a hard
+## roll, twice the goodwill, twice the damage to the relationship when it lands
+## wrong.
+##
+## `use` says where a phrase may be spoken:
+##   standoff  the SOCIAL SKILLS list in the town standoff (CALM, IMPRESS)
+##   request   a conversation option when the NPC has something the player wants
+##             (BEG FOR IT: learned at the Spam Academy, first used on Takeda)
 ##
 ## `dc` is the difficulty of the roll, `goodwill` what a success adds to the
 ## relationship and `penalty` what a failure takes away. The reply lines are the
 ## NPC's own words, one per result.
+##
+## LEARNING: the three phrases in LOCKED are listed on the phone with where each
+## one is picked up. A phrase that has a lesson (LEARNABLE) moves from LOCKED to
+## the known list when learn() is called; the learned flag lives in Game.flags
+## (`phrase_learned:<id>`), so the save already carries it.
 
 const CALM: StringName = &"calm"
 const IMPRESS: StringName = &"impress"
+const BEG: StringName = &"beg"
 
 const PHRASES: Array[Dictionary] = [
 	{
 		"id": CALM,
 		"label": "CALM HIM",
-		"line": "\"Easy. Nobody has to get hurt over this.\"",
+		"use": &"standoff",
+		"line": "\"Easy. Nobody has to get shit on over this.\"",
 		"dc": 10,
 		"goodwill": 1,
 		"penalty": 1,
@@ -34,7 +47,8 @@ const PHRASES: Array[Dictionary] = [
 	{
 		"id": IMPRESS,
 		"label": "IMPRESS HIM",
-		"line": "\"You're good. But I've had a longer day than you.\"",
+		"use": &"standoff",
+		"line": "\"You're good. But I've had a longer fucking day than you.\"",
 		"dc": 14,
 		"goodwill": 2,
 		"penalty": 2,
@@ -44,29 +58,101 @@ const PHRASES: Array[Dictionary] = [
 	},
 ]
 
+## The first request phrase: Theodore begs a person who holds something he wants.
+## Its lessons live on the Spam Academy web page on the phone; the roll is the
+## same social check the standoff uses.
+const BEG_PHRASE: Dictionary = {
+	"id": BEG,
+	"label": "BEG FOR IT",
+	"use": &"request",
+	"line": "\"Please, man. I'm begging you. I've got a five-hundred-dollar bill and no dignity left.\"",
+	"dc": 12,
+	"goodwill": 2,
+	"penalty": 1,
+	"reply_great": "\"Get up, get up! Take the $80. Take my lunch too.\"",
+	"reply_good": "\"Fine. $50. Only because you asked so sad.\"",
+	"reply_bad": "\"That is pathetic. Take $20 and go.\"",
+}
+
+## Every phrase that has a lesson and can be learned in this build, in the
+## order the phone lists them once known. FLIRT and DROP THE SUBJECT are still
+## teasers with no lesson yet, so they stay in LOCKED for good.
+const LEARNABLE: Array[Dictionary] = [BEG_PHRASE]
+
 ## The phrases Theodore has heard of but not learned. They are kept out of
 ## PHRASES, so the standoff menu never offers one he does not know; the phone's
 ## phrase app is the only place that lists them, with where each one is picked
-## up. Learning one is a later job: it becomes an entry in PHRASES and a line
-## here goes away.
+## up. A learned phrase leaves this list and joins all().
 const LOCKED: Array[Dictionary] = [
-	{	"id": &"beg", "label": "BEG FOR IT", "how": "LEARNED AT THE SPAM ACADEMY"},
-	{	"id": &"flirt", "label": "FLIRT", "how": "LEARNED FROM MOM'S ADVICE"},
-	{	"id": &"drop", "label": "DROP THE SUBJECT", "how": "LEARNED AT THE JOB BOARD"},
+	{"id": &"beg", "label": "BEG FOR IT", "how": "LEARNED AT THE SPAM ACADEMY"},
+	{"id": &"flirt", "label": "FLIRT", "how": "LEARNED FROM MOM'S ADVICE"},
+	{"id": &"drop", "label": "DROP THE SUBJECT", "how": "LEARNED AT THE JOB BOARD"},
 ]
 
-## Every phrase the hero knows by default, in the order the menu lists them.
-static func all() -> Array[Dictionary]:
-	return PHRASES
+## The flag key for one phrase: "phrase_learned:beg". Kept in Game.flags, so a
+## save already carries it with no block of its own.
+static func _learned_flag(id: StringName) -> String:
+	return "phrase_learned:" + String(id)
 
-## The phrases he has not learned yet, for the phone only.
+## True when Theodore can say this phrase now. The two starting phrases are
+## always known; a lesson phrase is known once its flag is set.
+static func is_learned(id: StringName) -> bool:
+	if id == CALM or id == IMPRESS:
+		return true
+	for phrase in LEARNABLE:
+		if phrase["id"] == id:
+			return bool(Game.get_flag(_learned_flag(id)))
+	return false
+
+## The lesson for this id, or an empty Dictionary when the build has none.
+static func lesson(id: StringName) -> Dictionary:
+	for phrase in LEARNABLE:
+		if phrase["id"] == id:
+			return phrase
+	return {}
+
+## Teach a phrase. False for an id with no lesson, or one already learned, so
+## the caller can tell "no such lesson" from "already known".
+static func learn(id: StringName) -> bool:
+	if lesson(id).is_empty() or is_learned(id):
+		return false
+	Game.set_flag(_learned_flag(id), true)
+	return true
+
+## Every phrase the hero knows right now, in menu order: the two starters, then
+## each learned lesson in table order.
+static func all() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for phrase in PHRASES:
+		out.append(phrase)
+	for phrase in LEARNABLE:
+		if is_learned(phrase["id"]):
+			out.append(phrase)
+	return out
+
+## The phrases the town standoff's SOCIAL SKILLS list offers: the ones whose use
+## is a standoff. A request phrase (BEG FOR IT) is not offered to an enemy with
+## nothing the hero wants; it is offered by the conversation that has the ask.
+static func standoff() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for phrase in all():
+		if StringName(phrase.get("use", &"standoff")) == &"standoff":
+			out.append(phrase)
+	return out
+
+## The phrases he has not learned yet, for the phone only. A learned lesson
+## leaves this list.
 static func locked() -> Array[Dictionary]:
-	return LOCKED
+	var out: Array[Dictionary] = []
+	for entry in LOCKED:
+		if not is_learned(StringName(entry["id"])):
+			out.append(entry)
+	return out
 
 ## The phrase with this id, or an empty Dictionary for an id this build does not
-## know (a save from a later build, say).
+## know, or one the hero has not learned yet (a save from a later build, say).
 static func by_id(id: StringName) -> Dictionary:
-	for phrase in PHRASES:
+	for phrase in all():
 		if phrase["id"] == id:
 			return phrase
 	return {}
