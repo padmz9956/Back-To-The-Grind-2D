@@ -83,13 +83,19 @@ const AREAS := [
 		"name": "theodore_house",
 		"scene": "res://scenes/theodore_house.tscn",
 		"spots": [
-			["entry", Vector2(165, 320)],
-			["hall", Vector2(200, 160)],
+			["hall", Vector2(200, 250)],
 			["bedroom", Vector2(70, 130)],
-			["bathroom", Vector2(300, 120)],
-			["living room", Vector2(90, 250)],
-			["kitchen", Vector2(300, 230)],
-			["dining", Vector2(330, 310)],
+			["bathroom", Vector2(330, 140)],
+			["living room", Vector2(100, 315)],
+			["kitchen", Vector2(320, 280)],
+			["dining", Vector2(350, 290)],
+		],
+		# Spots owned by scripts/theodore_house.gd, read from its constants in
+		# _walk_area so a moved BED_MAP, PC_MAP or ENTRY_MAP moves the walk too.
+		"script_spots": [
+			["entry", "ENTRY_MAP"],
+			["bedside rug", "BED_MAP"],
+			["computer rug", "PC_MAP"],
 		],
 	},
 	{
@@ -211,6 +217,11 @@ func _walk_area(area: Dictionary) -> void:
 	var draw_scale: float = a["scale"]
 	var g: Dictionary = a["g"]
 	var seen: PackedByteArray = a["seen"]
+	var scene: Node = a["scene"]
+	var spots: Array = (area["spots"] as Array).duplicate()
+	var constants: Dictionary = scene.get_script().get_script_constant_map()
+	for entry in area.get("script_spots", []):
+		spots.append([entry[0], constants[entry[1]]])
 	var pockets: Array = GRID.pockets(g, seen, 20)
 	print("PROBE %s: spawn %s, %d free cells, %d reachable, %d pockets" % [
 		area["name"], player.global_position.round(), GRID.count(g.free, 1),
@@ -222,7 +233,7 @@ func _walk_area(area: Dictionary) -> void:
 			area["name"], pocket.size, (pocket.center / draw_scale).round()])
 	if pockets.size() > 6:
 		print("PROBE %s   and %d smaller pockets" % [area["name"], pockets.size() - 6])
-	for spot in area["spots"]:
+	for spot in spots:
 		await _walk_to(area["name"], spot[0], a, spot[1], routes)
 	_save_picture(area["name"], map, g, seen, routes)
 

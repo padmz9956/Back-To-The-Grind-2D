@@ -76,7 +76,8 @@ def build_mask(walk: list, size: tuple, solid_rects: list, walk_rects: list,
 
     solid_rects are painted blocked, walk_rects walkable, in that order, so a
     walk rect can open a doorway the solid rects closed. A `despeckle_px` above
-    zero then paints blocked specks smaller than that many map pixels     walkable, and `widen_px` lets the walkable area eat that many pixels into the blocked
+    zero then paints blocked specks smaller than that many map pixels walkable,
+    and `widen_px` lets the walkable area eat that many pixels into the blocked
     area, so a floor strip too narrow for the hero's feet box is still a way
     through. A `close_px` above zero then fills any blocked line thinner than
     twice that many pixels, which takes out the rug borders and drawn shadows
@@ -94,11 +95,8 @@ def build_mask(walk: list, size: tuple, solid_rects: list, walk_rects: list,
     small = Image.frombytes("L", (w, h), bytes(flat)).resize(size, Image.BOX)
     mask = Image.new("RGB", size, SOLID)
     mask.paste(WALK, (0, 0, size[0], size[1]), small.point(lambda v: 255 if v > 127 else 0))
-    draw = ImageDraw.Draw(mask)
-    for x0, y0, x1, y1 in solid_rects:
-        draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=SOLID)
-    for x0, y0, x1, y1 in walk_rects:
-        draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=WALK)
+    paint_rects(mask, solid_rects, SOLID)
+    paint_rects(mask, walk_rects, WALK)
     if despeckle_px > 0:
         despeckle(mask, despeckle_px)
     if close_px > 0:
@@ -106,6 +104,13 @@ def build_mask(walk: list, size: tuple, solid_rects: list, walk_rects: list,
     for _ in range(widen_px):
         widen(mask)
     return mask
+
+
+def paint_rects(mask: Image.Image, rects: list, fill: tuple) -> None:
+    """Paint (x0, y0, x1, y1) rectangles, far edges excluded, in place."""
+    draw = ImageDraw.Draw(mask)
+    for x0, y0, x1, y1 in rects:
+        draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=fill)
 
 
 def close_thin_walls(mask: Image.Image, radius: int) -> None:

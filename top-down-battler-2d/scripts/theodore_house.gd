@@ -9,9 +9,10 @@ extends "res://scripts/map_scene.gd"
 ## rest meter filled, food and drink spent); this file only says where the bed
 ## stands and shows the banner afterwards.
 ##
-## THE COMPUTER stands on the bedroom desk. It is walked up to and opened with
-## interact, like the bed; the screen itself is scripts/ui/pc_screen.gd, which
-## owns the desktop, and this file only says where the desk is.
+## THE COMPUTER stands on the desk in the study corner. It is walked up to and
+## opened with interact, like the bed; the screen itself is
+## scripts/ui/pc_screen.gd, which owns the desktop, and this file only says
+## where the desk is.
 ##
 ## THE CHIP AT THE FOOT of the screen names the thing in reach and the key it
 ## takes, so the two places he can act on are not guessed at.
@@ -40,10 +41,10 @@ const BED_MAP := Vector2(36, 150)
 # front of the bed, so he walks up to it but can stand clear of the bed.
 const BED_RANGE: float = 34.0
 
-# The floor beside the bedroom chair, in the art's own pixels: the nearest spot
-# to the computer the hero can stand on, clear of the desk, the chair and the
-# rug. tools/probe_pc.gd checks it is free and reachable from the door every run.
-const PC_MAP := Vector2(222, 108)
+# The study rug in front of the desk chair, in the art's own pixels: the clear
+# spot beside the computer the hero walks to over the rug. tools/probe_pc.gd
+# checks it is free and reachable from the door every run.
+const PC_MAP := Vector2(198, 121)
 # How near the computer he must stand to sit down at it. The desk is 55 art px
 # wide, so this reaches the chair and the floor on both sides of it.
 const PC_RANGE: float = 55.0

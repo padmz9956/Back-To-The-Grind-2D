@@ -6,8 +6,9 @@ extends Node
 
 const GRID := preload("res://tools/walk_grid.gd")
 
-## The bed, in the art's own pixels, from the interior walk tool.
-const BED_ART := Rect2(2, 58, 70, 64)
+## The bed's solid box, in the art's own pixels: the bed entry in FURNITURE of
+## tools/house_mask.py.
+const BED_ART := Rect2(4, 56, 48, 75)
 
 func _ready() -> void:
 	await get_tree().process_frame
