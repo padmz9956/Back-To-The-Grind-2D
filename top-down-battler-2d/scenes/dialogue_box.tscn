@@ -62,7 +62,7 @@ theme_type_variation = &"DialogueRule"
 offset_left = 22.0
 offset_top = 37.0
 offset_right = 572.0
-offset_bottom = 83.0
+offset_bottom = 89.0
 theme_type_variation = &"DialogueLine"
 text = ""
 autowrap_mode = 3
@@ -87,14 +87,14 @@ theme_type_variation = &"DialogueRule"
 offset_left = 22.0
 offset_top = 121.0
 offset_right = 572.0
-offset_bottom = 167.0
+offset_bottom = 180.0
 theme_type_variation = &"DialogueLine"
 text = ""
 autowrap_mode = 3
 max_lines_visible = 2
 
 [node name="Arrow" type="Polygon2D" parent="Root/Frame/Inner"]
-position = Vector2(566, 172)
+position = Vector2(566, 180)
 polygon = PackedVector2Array(0, 0, 12, 8, 0, 16)
 
 [node name="TimeBlock" type="Node" parent="."]

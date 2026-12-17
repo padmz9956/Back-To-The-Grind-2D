@@ -19,6 +19,7 @@ extends "res://scripts/map_scene.gd"
 
 const PC_SCREEN := preload("res://scripts/ui/pc_screen.gd")
 const INTERACT_HINT := preload("res://scripts/ui/interact_hint.gd")
+const BOSS_ARC := preload("res://scripts/world/boss_arc.gd")
 
 # Where the hero stands coming in: the boards just inside the front door. Only
 # used when the area was opened on its own, so the town does not hand a point over.
@@ -48,11 +49,15 @@ const PC_MAP := Vector2(198, 121)
 # How near the computer he must stand to sit down at it. The desk is 55 art px
 # wide, so this reaches the chair and the floor on both sides of it.
 const PC_RANGE: float = 55.0
+# The quest badge floats above the computer monitor on the bedroom desk.
+const PC_MARKER_MAP := Vector2(193, 52)
 
 var _pc_screen: Control = null
 ## Typed as the node it is, not as its class name: the house parses without the
 ## global class cache (see the extends line).
 var _hint: CanvasLayer = null
+## The REPLY ALL quest badge over the computer, while that step is open.
+var _mission_marker: Node2D = null
 ## The frame the hero may act on again. The press that closed the computer
 ## arrives here as a fresh "interact", and without this the screen would open
 ## again on the same frame it shut.
@@ -85,9 +90,12 @@ func _ready():
 	_hint.name = "InteractHint"
 	add_child(_hint)
 
+	_mission_marker = add_mission_marker(_map_to_world(PC_MARKER_MAP))
+	_sync_mission_marker()
 	_enter_map(_map_to_world(ENTRY_MAP))
 
 func _process(_delta):
+	_sync_mission_marker()
 	# The computer owns the input while its screen is up, and the hero sits
 	# still rather than walking away from it or out of the front door. The chip
 	# goes with the room, so it never shows through the monitor.
@@ -119,6 +127,11 @@ func _at_bed() -> bool:
 
 func _at_pc() -> bool:
 	return player.global_position.distance_to(_map_to_world(PC_MAP)) <= PC_RANGE
+
+## The computer badge is up only while REPLY ALL is the open boss-arc step.
+func _sync_mission_marker() -> void:
+	if _mission_marker != null:
+		_mission_marker.set_active(BOSS_ARC.objective_target() == BOSS_ARC.TARGET_COMPUTER)
 
 ## What interact does here, in the chip at the foot of the screen, or nothing.
 func _update_hint() -> void:

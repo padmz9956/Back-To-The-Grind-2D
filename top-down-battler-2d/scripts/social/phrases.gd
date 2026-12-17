@@ -30,6 +30,7 @@ extends RefCounted
 const CALM: StringName = &"calm"
 const IMPRESS: StringName = &"impress"
 const BEG: StringName = &"beg"
+const LAST_EMAIL: StringName = &"last_email"
 
 const PHRASES: Array[Dictionary] = [
 	{
@@ -79,6 +80,22 @@ const BEG_PHRASE: Dictionary = {
 ## teasers with no lesson yet, so they stay in LOCKED for good.
 const LEARNABLE: Array[Dictionary] = [BEG_PHRASE]
 
+## The boss arc's reward phrase, learned through PHRASES.learn() when the arc
+## closes (boss_arc.gd). It is not in LOCKED or LEARNABLE, so the phone's
+## academy does not give it away before the arc does.
+const ARC_PHRASE: Dictionary = {
+	"id": LAST_EMAIL,
+	"label": "PER MY LAST EMAIL",
+	"use": &"standoff",
+	"line": "\"Per my last email: I said what I said. I kept the receipts.\"",
+	"dc": 16,
+	"goodwill": 3,
+	"penalty": 2,
+	"reply_great": "\"Okay, okay! You win. I am backing off.\"",
+	"reply_good": "\"Fine. Point made. Go on.\"",
+	"reply_bad": "\"Do not quote that at me! Hands up!\"",
+}
+
 ## The phrases Theodore has heard of but not learned. They are kept out of
 ## PHRASES, so the standoff menu never offers one he does not know; the phone's
 ## phrase app is the only place that lists them, with where each one is picked
@@ -99,10 +116,9 @@ static func _learned_flag(id: StringName) -> String:
 static func is_learned(id: StringName) -> bool:
 	if id == CALM or id == IMPRESS:
 		return true
-	for phrase in LEARNABLE:
-		if phrase["id"] == id:
-			return bool(Game.get_flag(_learned_flag(id)))
-	return false
+	if id != LAST_EMAIL and lesson(id).is_empty():
+		return false
+	return bool(Game.get_flag(_learned_flag(id)))
 
 ## The lesson for this id, or an empty Dictionary when the build has none.
 static func lesson(id: StringName) -> Dictionary:
@@ -114,7 +130,7 @@ static func lesson(id: StringName) -> Dictionary:
 ## Teach a phrase. False for an id with no lesson, or one already learned, so
 ## the caller can tell "no such lesson" from "already known".
 static func learn(id: StringName) -> bool:
-	if lesson(id).is_empty() or is_learned(id):
+	if is_learned(id) or (id != LAST_EMAIL and lesson(id).is_empty()):
 		return false
 	Game.set_flag(_learned_flag(id), true)
 	return true
@@ -128,6 +144,8 @@ static func all() -> Array[Dictionary]:
 	for phrase in LEARNABLE:
 		if is_learned(phrase["id"]):
 			out.append(phrase)
+	if is_learned(LAST_EMAIL):
+		out.append(ARC_PHRASE)
 	return out
 
 ## The phrases the town standoff's SOCIAL SKILLS list offers: the ones whose use

@@ -12,6 +12,7 @@ extends RefCounted
 ## says what is true then.
 
 const STAMP_JOB := preload("res://scripts/economy/stamp_job.gd")
+const BOSS_ARC := preload("res://scripts/world/boss_arc.gd")
 
 ## The mail, in the order the list shows it. `kind` says which part of the run
 ## the body is about, and body() is the one place that builds it.
@@ -20,6 +21,22 @@ const LETTERS: Array[Dictionary] = [
 	{"id": &"mail:power", "from": "THE BILL COMPANY", "subject": "Your account", "kind": &"bill"},
 	{"id": &"mail:feed", "from": "GRINDFEED", "subject": "Your day, in numbers", "kind": &"money"},
 ]
+
+## The boss's letter. It is not in the base list: letters() adds it once the
+## first Friday payday has passed, so a new run's mail starts as three letters.
+const BOSS_LETTER: Dictionary = {
+	"id": &"mail:boss", "from": "THE BOSS", "subject": "A word about your future", "kind": &"boss",
+}
+
+## The letters in the mail list right now. The boss's letter joins the three
+## base letters once it is out and stays there: opening it starts the arc.
+static func letters() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for letter in LETTERS:
+		out.append(letter)
+	if BOSS_ARC.email_ready():
+		out.append(BOSS_LETTER)
+	return out
 
 # --- The mail -------------------------------------------------------------
 
@@ -30,6 +47,8 @@ static func body(mail: Dictionary) -> String:
 			return _shift_mail()
 		&"bill":
 			return _bill_mail()
+		&"boss":
+			return _boss_mail()
 	return _money_mail()
 
 static func _shift_mail() -> String:
@@ -71,6 +90,36 @@ static func _bill_mail() -> String:
 	lines.append("")
 	lines.append_array(bill_status())
 	lines.append_array(["", "THE BILL COMPANY"])
+	return "\n".join(lines)
+
+## The boss's letter follows the arc: the theft accusation before it is opened,
+## after that it names the open task (the thread, the forms, then the plaza),
+## and once the fight is over it only says to get back to work on Monday.
+static func _boss_mail() -> String:
+	var lines := PackedStringArray(["Theodore,", ""])
+	var accusation := PackedStringArray([
+		"It has come to management's attention that office supplies and the petty-cash box are gone from the supply room. Your desk is on the list.",
+		"Before Monday you will do two things to show the company you are not a thief. Clear the company thread on your desk computer. Then report to the office and sort the pending forms.",
+	])
+	match BOSS_ARC.state():
+		BOSS_ARC.State.MISSION:
+			match BOSS_ARC.current_step():
+				BOSS_ARC.STEP_SHREDDER:
+					lines.append("The thread is quiet. Now report to the office and sort the pending forms.")
+				BOSS_ARC.STEP_AUDITOR:
+					lines.append("The forms are sorted. Bring what you found to the plaza in town. Someone there wants a word.")
+				_:
+					lines.append_array(accusation)
+			lines.append("Do not keep me waiting.")
+		BOSS_ARC.State.READY:
+			lines.append("You have the form and the Auditor is off the plaza. I am waiting at the plaza in town.")
+			lines.append("Do not keep me waiting.")
+		BOSS_ARC.State.DONE:
+			lines.append("The record has been corrected. Get back to your desk on Monday.")
+		_:
+			lines.append_array(accusation)
+			lines.append("We need to talk about your future at Per My Last Email, Inc.")
+	lines.append_array(["", "THE BOSS"])
 	return "\n".join(lines)
 
 static func _money_mail() -> String:

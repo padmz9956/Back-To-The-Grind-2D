@@ -105,6 +105,16 @@ func _ready() -> void:
 		newest.size() == 1 and StringName(newest[0]["reason"]) == &"battle_loot")
 	_want("the fight is marked beaten", not Game.can_fight_enemy("Hoodlum"))
 
+	# The win's own return to the area waits out its loot lines (one more if an
+	# item dropped), so wait for the overworld before starting the next fight.
+	waited = 0.0
+	while waited < WAIT_LIMIT:
+		var here: Node = get_tree().current_scene
+		if here != null and String(here.scene_file_path).ends_with("overworld.tscn"):
+			break
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+
 	# A RUN THAT WORKS: out of the fight and back in the area, and nothing paid.
 	Game.start_battle(WORLD.HOODLUM_STATS.duplicate(true))
 	for _frame in 12:
@@ -116,7 +126,15 @@ func _ready() -> void:
 		return
 	var wallet_before_run: int = Wallet.get_balance()
 	second.try_to_run(0.0)
-	await get_tree().create_timer(1.4).timeout
+	# The get-away line plays for 0.9 s before battle_fled is emitted; wait for
+	# the scene to come back rather than guessing a fixed delay.
+	waited = 0.0
+	while waited < 4.0:
+		var back_now: Node = get_tree().current_scene
+		if back_now != null and String(back_now.scene_file_path).ends_with("overworld.tscn"):
+			break
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
 	for _frame in 8:
 		await get_tree().process_frame
 	var back: Node = get_tree().current_scene

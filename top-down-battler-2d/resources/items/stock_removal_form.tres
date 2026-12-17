@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"stock_removal_form"
+display_name = "Signed Stock Form"
+description = "A stock-removal form signed by The Auditor and approved by The Boss. It names Desk 4 as the responsible party. Keep it in the bag: while you carry it, your attack is 2 higher."
+tint = Color(0.83, 0.78, 0.55, 1)
+glyph = "F"
+grid_size = Vector2i(1, 1)
+max_stack = 1
+category = 1
+value = 0
+usable = false
+key_item = true
+custom_data = {"inventory_attack_bonus": 2}

@@ -43,6 +43,22 @@ const TABLE: Dictionary = {
 		"item_chance": 0.0,
 		"items": [],
 	},
+	# The company boss pays more than Takeda's duel and drops no item: the
+	# reward is the arc's ending and a stack of cash against the bill.
+	&"The Boss": {
+		"min_cents": 6000,
+		"max_cents": 9000,
+		"item_chance": 0.0,
+		"items": [],
+	},
+	# The Auditor's mini boss fight: $25 to $40 and no item. He guards the form
+	# and the way to the Boss, not a payout.
+	&"The Auditor": {
+		"min_cents": 2500,
+		"max_cents": 4000,
+		"item_chance": 0.0,
+		"items": [],
+	},
 }
 
 ## What an enemy with no block pays: $2 to $4 for every level he has. Small on

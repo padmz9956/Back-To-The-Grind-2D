@@ -21,10 +21,10 @@ const THEME := preload("res://resources/ui/retro_theme.tres")
 ## Above the world, below the pause menu (120) and the battle's own walks.
 const LAYER: int = 90
 
-## Clock holds that take a chip off the screen: a menu prints its own numbers, a
-## battle draws its bars over these corners, the shop counter dims them, and the
-## opening cutscene has no run to report yet (scripts/intro.gd).
-const HIDDEN_WHILE: Array[StringName] = [&"menu", &"battle", &"shop_menu", &"cutscene"]
+## Clock holds that take a chip off the screen: a menu, a battle, the shop
+## counter, an open conversation and the opening cutscene, which has no run to
+## report yet (scripts/intro.gd).
+const HIDDEN_WHILE: Array[StringName] = [&"menu", &"battle", &"shop_menu", &"cutscene", &"dialogue"]
 
 ## The chip's box in the left margin: 10 px in, 158 px wide, and a 30 px row that
 ## a chip with more lines pushes out from its edge (the bills' two lines make 41).

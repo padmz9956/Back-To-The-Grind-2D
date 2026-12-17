@@ -133,10 +133,11 @@ func refresh() -> void:
 	_label.text = String(_clock.clock_text())
 	_icon.set_mode(_icon_mode_for_period(int(_clock.period())))
 	# The title screen has no run to report yet, so a menu holding time hides
-	# the widget, and so does the opening cutscene, which runs before the first
-	# minute of the run. Everywhere else it follows GameClock.hud_visible.
+	# the widget, and so do the opening cutscene and an open conversation.
+	# Everywhere else it follows GameClock.hud_visible.
 	var holds: Array[StringName] = _clock.blocked_reasons()
-	visible = bool(_clock.hud_visible) and not holds.has(&"menu") and not holds.has(&"cutscene")
+	visible = bool(_clock.hud_visible) and not holds.has(&"menu") \
+			and not holds.has(&"cutscene") and not holds.has(&"dialogue")
 
 func _icon_mode_for_period(period: int) -> int:
 	if period == PERIOD_NIGHT:
