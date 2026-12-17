@@ -1,5 +1,8 @@
 extends CanvasLayer
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## Theodore's cellphone: a modern phone held up over the street screen, opened
 ## and closed with `phone` (C by default, rebindable in the options screen).
 ##
@@ -43,6 +46,7 @@ const MAP_SCREEN := preload("res://scripts/ui/phone_map.gd")
 ## computer's mail so the two screens cannot drift apart.
 const RUN := preload("res://scripts/ui/run_copy.gd")
 const BOSS_ARC := preload("res://scripts/world/boss_arc.gd")
+const STYLE := preload("res://scripts/ui/phone_style.gd")
 
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
 ## The time-block reason the menu uses; the clock HUD and money HUD read it.
@@ -65,15 +69,15 @@ const ICON_SIZE: float = 26.0
 ## The home screen, in the order the grid fills. `icon` picks the shape PhoneIcon
 ## draws, so a new app is one line here plus a builder in _render().
 const APPS: Array[Dictionary] = [
-	{"id": &"calendar", "label": "CALENDAR", "icon": &"calendar"},
-	{"id": &"notices", "label": "NOTICES", "icon": &"bell"},
-	{"id": &"texts", "label": "TEXTS", "icon": &"bubble"},
-	{"id": &"mail", "label": "MAIL", "icon": &"envelope"},
-	{"id": &"bank", "label": "BANK", "icon": &"card"},
-	{"id": &"bills", "label": "BILLS", "icon": &"bill"},
-	{"id": &"gps", "label": "GPS", "icon": &"pin"},
-	{"id": &"web", "label": "WEB", "icon": &"globe"},
-	{"id": &"phrases", "label": "PHRASES", "icon": &"lines"},
+	{"id": &"calendar", "label": "CALENDAR", "icon": &"calendar", "color": Color(0.96, 0.36, 0.45)},
+	{"id": &"notices", "label": "NOTICES", "icon": &"bell", "color": Color(0.98, 0.55, 0.18)},
+	{"id": &"texts", "label": "TEXTS", "icon": &"bubble", "color": Color(0.13, 0.78, 0.57)},
+	{"id": &"mail", "label": "MAIL", "icon": &"envelope", "color": Color(0.16, 0.55, 0.98)},
+	{"id": &"bank", "label": "BANK", "icon": &"card", "color": Color(0.56, 0.37, 0.96)},
+	{"id": &"bills", "label": "BILLS", "icon": &"bill", "color": Color(0.91, 0.27, 0.60)},
+	{"id": &"gps", "label": "GPS", "icon": &"pin", "color": Color(0.08, 0.71, 0.79)},
+	{"id": &"web", "label": "WEB", "icon": &"globe", "color": Color(0.32, 0.43, 0.98)},
+	{"id": &"phrases", "label": "PHRASES", "icon": &"lines", "color": Color(0.26, 0.68, 0.36)},
 ]
 
 ## The three texts. None of their words are written here: an entry names the part
@@ -168,7 +172,14 @@ func _build() -> void:
 	screen.position = Vector2(SCREEN_INSET, SCREEN_INSET)
 	screen.size = SHELL_SIZE - Vector2(SCREEN_INSET, SCREEN_INSET) * 2.0
 	screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	screen.clip_contents = true
 	shell.add_child(screen)
+
+	var backdrop := PhoneBackdrop.new()
+	backdrop.name = "Backdrop"
+	backdrop.size = screen.size
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(backdrop)
 
 	_build_status_bar(screen)
 	_build_content(screen)
@@ -393,22 +404,36 @@ func _render() -> void:
 					_build_calendar()
 				&"notices":
 					_build_notices()
-	var first: Button = _first_button(_list)
-	if first != null:
-		_focus_if_ready.call_deferred(first)
+	_focus_first.call_deferred()
 
-## Focus is asked for at the end of the frame, so the row has to be checked then:
-## a second page built in the same frame frees the row this one asked for, and a
-## quit frees the whole phone. Godot refuses focus to a node that is out of the
-## tree, and prints an error for it.
-func _focus_if_ready(button: Button) -> void:
-	if is_instance_valid(button) and button.is_inside_tree() and button.visible:
+## Focus is asked for at the end of the frame: a second page built in the same
+## frame replaces the rows, and a quit frees the whole phone. The first row is
+## found then, so no freed button is passed to a deferred call.
+func _focus_first() -> void:
+	if not visible:
+		return
+	var button: Button = _first_button(_list)
+	if button != null and button.is_visible_in_tree():
 		button.grab_focus()
+
+## A bright rounded app tile: its own colour, a soft glow, and a white edge when
+## it has the focus.
+func _tile_style(colour: Color, active: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = colour.lightened(0.12) if active else colour
+	style.border_color = Color(1.0, 1.0, 1.0, 0.95) if active else Color(1.0, 1.0, 1.0, 0.16)
+	style.set_border_width_all(2 if active else 1)
+	style.set_corner_radius_all(16)
+	style.shadow_color = Color(colour, 0.45 if active else 0.22)
+	style.shadow_size = 7 if active else 4
+	style.shadow_offset = Vector2(0.0, 2.0)
+	return style
 
 func _build_home() -> void:
 	var greet := Label.new()
 	greet.theme_type_variation = &"PhoneTitle"
 	greet.text = _greeting()
+	greet.add_theme_font_size_override("font_size", 15)
 	greet.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list.add_child(greet)
 
@@ -421,22 +446,28 @@ func _build_home() -> void:
 	_list.add_child(grid)
 
 	for app in APPS:
+		var colour: Color = app["color"]
 		var cell := VBoxContainer.new()
 		cell.add_theme_constant_override("separation", 4)
 		grid.add_child(cell)
 
 		var tile := Button.new()
 		tile.name = "%sTile" % String(app["id"]).capitalize()
-		tile.theme_type_variation = &"PhoneTile"
 		tile.custom_minimum_size = Vector2(TILE_SIZE, TILE_SIZE)
 		tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tile.pressed.connect(_open_app.bind(app["id"]))
 		# Focus follows the pointer, the way the pause menu's rows do.
 		tile.mouse_entered.connect(tile.grab_focus)
+		var normal := _tile_style(colour, false)
+		var active := _tile_style(colour, true)
+		tile.add_theme_stylebox_override("normal", normal)
+		for state in [&"hover", &"pressed", &"focus"]:
+			tile.add_theme_stylebox_override(state, active)
 		cell.add_child(tile)
 
 		var icon := PhoneIcon.new()
 		icon.kind = app["icon"]
+		icon.ink = colour.darkened(0.1)
 		icon.position = Vector2((TILE_SIZE - ICON_SIZE) * 0.5, (TILE_SIZE - ICON_SIZE) * 0.5)
 		icon.size = Vector2(ICON_SIZE, ICON_SIZE)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -445,6 +476,7 @@ func _build_home() -> void:
 		var label := Label.new()
 		label.theme_type_variation = &"PhoneSmall"
 		label.text = String(app["label"])
+		label.add_theme_color_override("font_color", Color(0.9, 0.88, 0.99))
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cell.add_child(label)
 
@@ -459,22 +491,24 @@ func _build_home() -> void:
 	_list.add_child(hint)
 
 func _build_header(title: String) -> void:
+	var accent := _app_colour()
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 6)
 	_list.add_child(header)
 
 	var back := Button.new()
 	back.name = "Back"
-	back.theme_type_variation = &"PhoneRow"
 	back.custom_minimum_size = Vector2(38.0, 22.0)
 	back.text = "BACK"
 	back.add_theme_font_size_override("font_size", 9)
 	back.pressed.connect(_back)
+	STYLE.apply_row(back, accent)
 	header.add_child(back)
 
 	var label := Label.new()
 	label.theme_type_variation = &"PhoneTitle"
 	label.text = title
+	label.add_theme_color_override("font_color", accent.lightened(0.35))
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(label)
 
@@ -612,22 +646,22 @@ func _add_calendar_nav(season: int, year: int) -> void:
 
 	var centre := Button.new()
 	centre.name = "Season"
-	centre.theme_type_variation = &"PhoneRow"
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	centre.text = "%s  YEAR %d" % [String(GameClock.SEASON_NAMES[season]).to_upper(), year]
 	centre.add_theme_font_size_override("font_size", 9)
 	centre.pressed.connect(_go_to_today)
+	STYLE.apply_row(centre, _app_colour())
 	nav.add_child(centre)
 
 	_add_nav_button(nav, ">", _shift_season.bind(1))
 
 func _add_nav_button(parent: Control, text: String, callback: Callable) -> void:
 	var button := Button.new()
-	button.theme_type_variation = &"PhoneRow"
 	button.custom_minimum_size = Vector2(26.0, 22.0)
 	button.text = text
 	button.add_theme_font_size_override("font_size", 11)
 	button.pressed.connect(callback)
+	STYLE.apply_row(button, _app_colour())
 	parent.add_child(button)
 
 ## A season on, or a season back, over the year ends both ways. The clock is not
@@ -749,11 +783,11 @@ func _unread_count() -> int:
 ## the button so the pad and the pointer both work.
 func _add_row(title: String, sub: String, id: StringName) -> void:
 	var button := Button.new()
-	button.theme_type_variation = &"PhoneRow"
 	button.custom_minimum_size = Vector2(0, 38)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(_on_row.bind(id))
 	button.mouse_entered.connect(button.grab_focus)
+	STYLE.apply_row(button, _row_colour(id))
 	_list.add_child(button)
 
 	var box := VBoxContainer.new()
@@ -780,9 +814,10 @@ func _add_row(title: String, sub: String, id: StringName) -> void:
 func _add_card(heading: String, value: String,
 		tint: Color = Color.TRANSPARENT) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.theme_type_variation = &"PhoneCard"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var accent: Color = tint if tint.a > 0.0 else _app_colour()
+	panel.add_theme_stylebox_override("panel", STYLE.card_style(accent))
 	_list.add_child(panel)
 
 	var box := VBoxContainer.new()
@@ -792,6 +827,7 @@ func _add_card(heading: String, value: String,
 	var head := Label.new()
 	head.theme_type_variation = &"PhoneHint"
 	head.text = heading
+	head.add_theme_color_override("font_color", accent.lightened(0.35))
 	box.add_child(head)
 
 	if not value.is_empty():
@@ -814,6 +850,7 @@ func _add_card_line(box: VBoxContainer, text: String,
 func _add_bubble(text: String, mine: bool) -> void:
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"PhoneBubbleRight" if mine else &"PhoneBubbleLeft"
+	panel.add_theme_stylebox_override("panel", STYLE.bubble_style(_app_colour(), mine))
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_END if mine else Control.SIZE_SHRINK_BEGIN
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list.add_child(panel)
@@ -831,6 +868,7 @@ func _add_hint(text: String) -> void:
 	var label := Label.new()
 	label.theme_type_variation = &"PhoneHint"
 	label.text = text
+	label.add_theme_color_override("font_color", _app_colour().lightened(0.35))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_list.add_child(label)
 
@@ -852,6 +890,24 @@ func _app_title() -> String:
 		if app["id"] == _app:
 			return String(app["label"])
 	return ""
+
+## The colour of an app, or of the open app when none is named. On the home screen
+## there is no app, so the notices card takes the notices colour.
+func _app_colour(app: StringName = &"") -> Color:
+	if app == &"":
+		app = _app if _app != &"" else &"notices"
+	for entry in APPS:
+		if entry["id"] == app:
+			return entry["color"]
+	return STYLE.DEFAULT_ACCENT
+
+## A row that opens another app takes that app's colour, so the notices page shows
+## the colour of each app it points at.
+func _row_colour(id: StringName) -> Color:
+	var key := String(id)
+	if key.begins_with("app:"):
+		return _app_colour(StringName(key.trim_prefix("app:")))
+	return _app_colour()
 
 # --- The words, from the run ----------------------------------------------
 ## One thread said now, as bubbles. `mine` puts a line in his own bubble.
@@ -1135,16 +1191,48 @@ func _first_button(node: Node) -> Button:
 	return null
 
 # --- Icons ----------------------------------------------------------------
-## The app icons, drawn rather than shipped as art, so a prototype does not
-## carry five bitmaps that the real design would replace anyway. The colour comes
-## from the theme's Phone accent, and the shapes are only as detailed as a 26 px
-## tile can show.
-class PhoneIcon extends Control:
-	var kind: StringName = &""
+## Soft colour glows behind the phone screen. They stay clear of the screen's
+## rounded corners, which the screen clips.
+class PhoneBackdrop extends Control:
+	var _glow: GradientTexture2D = null
+
+	func _ready() -> void:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		gradient.colors = PackedColorArray([
+			Color(1.0, 1.0, 1.0, 1.0),
+			Color(1.0, 1.0, 1.0, 0.35),
+			Color(1.0, 1.0, 1.0, 0.0),
+		])
+		_glow = GradientTexture2D.new()
+		_glow.gradient = gradient
+		_glow.fill = GradientTexture2D.FILL_RADIAL
+		_glow.fill_from = Vector2(0.5, 0.5)
+		_glow.fill_to = Vector2(1.0, 0.5)
+		_glow.width = 128
+		_glow.height = 128
 
 	func _draw() -> void:
-		var accent: Color = get_theme_color(&"accent", &"Phone")
-		var ink: Color = get_theme_color(&"ink", &"Phone")
+		var w: float = size.x
+		var h: float = size.y
+		_blob(Vector2(w * 0.5, 42.0), 96.0, Color(0.38, 0.29, 0.95, 0.5))
+		_blob(Vector2(w - 8.0, h * 0.42), 80.0, Color(0.98, 0.26, 0.56, 0.42))
+		_blob(Vector2(12.0, h * 0.79), 78.0, Color(0.08, 0.72, 0.78, 0.42))
+
+	func _blob(centre: Vector2, radius: float, tint: Color) -> void:
+		var extent := Vector2(radius, radius)
+		draw_texture_rect(_glow, Rect2(centre - extent, extent * 2.0), false, tint)
+
+## The app icons, drawn rather than shipped as art, so a prototype does not
+## carry five bitmaps that the real design would replace anyway. The main colour
+## is white on the coloured tile, and the cut-out details use the tile colour.
+## The shapes are only as detailed as a 26 px tile can show.
+class PhoneIcon extends Control:
+	var kind: StringName = &""
+	var ink: Color = Color(0.07, 0.085, 0.11, 1)
+
+	func _draw() -> void:
+		var accent := Color(1.0, 1.0, 1.0, 0.98)
 		var box := Vector2(size.x, size.y)
 		match kind:
 			&"bubble":

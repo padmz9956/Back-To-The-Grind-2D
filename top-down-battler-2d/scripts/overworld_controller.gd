@@ -3,6 +3,10 @@
 # cache) fails with "Could not resolve class \"MapScene\"". A path always resolves.
 extends "res://scripts/map_scene.gd"
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const InventoryEntry := preload("res://scripts/items/inventory_entry.gd")
+const ItemData := preload("res://scripts/items/item_data.gd")
+
 @onready var dialogue_box = $DialogueBox
 
 # The standoff menu and the phrases behind it. Loaded by path for the same
@@ -537,7 +541,8 @@ func _start_fight(npc) -> void:
 	dialogue_box.close()
 
 # --- SOCIAL SKILLS ----------------------------------------------------------
-## The phrases the hero knows, plus a way back to the menu.
+## The standoff phrases the hero knows, plus a way back, in the fixed-height
+## scrolling list, with the standing note above it.
 func _ask_phrases(npc) -> void:
 	_menu = &"phrases"
 	# The odds are counted with the same rule the roll uses, from the same level,
@@ -562,7 +567,7 @@ func _ask_phrases(npc) -> void:
 	# Where he stands, said with the list: the odds have moved by it, so the player
 	# sees why before he picks. The name is left out, because the line below names
 	# him and a long name would run under the answers.
-	dialogue_box.ask(options, "%s (ROLL %+d)" % [Relations.tier(npc_name), bonus])
+	dialogue_box.ask(options, "%s (ROLL %+d)" % [Relations.tier(npc_name), bonus], true)
 
 ## Say a phrase and let the die decide. A success ends the standoff and the
 ## enemy stands down for the day; a failure hands him the fight. `forced_roll`

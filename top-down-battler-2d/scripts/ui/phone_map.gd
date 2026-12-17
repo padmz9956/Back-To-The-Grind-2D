@@ -1,5 +1,8 @@
 extends Control
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The GPS app: a full-screen map of the two streets the game walks on, opened
 ## from the phone's home screen. The phone steps aside while this is up, so the
 ## map has the whole 640x480 page the way a real navigation screen fills a phone.
@@ -29,6 +32,9 @@ signal closed
 const THEME := preload("res://resources/ui/retro_theme.tres")
 ## The desk's hours, so the GPS note and the sign on the desk agree.
 const STAMP_JOB := preload("res://scripts/economy/stamp_job.gd")
+const STYLE := preload("res://scripts/ui/phone_style.gd")
+## The GPS app's colour, the same as its tile on the phone's home screen.
+const GPS_ACCENT := Color(0.08, 0.71, 0.79)
 
 const PAN_STEP: float = 24.0
 const ZOOM_MIN: float = 1.0
@@ -135,6 +141,7 @@ func _build() -> void:
 	title.theme_type_variation = &"PhoneTitle"
 	title.text = "GPS"
 	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", GPS_ACCENT.lightened(0.35))
 	title.position = Vector2(20, 14)
 	board.add_child(title)
 
@@ -148,6 +155,7 @@ func _build() -> void:
 	hint.name = "Hint"
 	hint.theme_type_variation = &"PhoneHint"
 	hint.text = "DRAG OR WASD LOOK   Z X ZOOM   C CLOSE"
+	hint.add_theme_color_override("font_color", GPS_ACCENT.lightened(0.25))
 	hint.position = Vector2(300, 21)
 	board.add_child(hint)
 
@@ -157,7 +165,7 @@ func _build() -> void:
 func _build_view(board: Panel) -> void:
 	var frame := Panel.new()
 	frame.name = "Frame"
-	frame.theme_type_variation = &"PhoneCard"
+	frame.add_theme_stylebox_override("panel", STYLE.card_style(GPS_ACCENT))
 	frame.position = Vector2(20, 52)
 	frame.size = Vector2(404, 400)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -332,7 +340,7 @@ func _fill_column() -> void:
 	# The card comes after the list on both pages, so it sits at the same height.
 	var card := PanelContainer.new()
 	card.name = "Card"
-	card.theme_type_variation = &"PhoneCard"
+	card.add_theme_stylebox_override("panel", STYLE.card_style(GPS_ACCENT))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_column.add_child(card)
 
@@ -342,6 +350,7 @@ func _fill_column() -> void:
 
 	_card_title = Label.new()
 	_card_title.theme_type_variation = &"PhoneHint"
+	_card_title.add_theme_color_override("font_color", GPS_ACCENT.lightened(0.35))
 	box.add_child(_card_title)
 
 	_note = Label.new()
@@ -368,13 +377,13 @@ func _add_button(text: String, action: Callable) -> void:
 	# Numbered, not named after the label: "THE 777" and "THE MART" would share
 	# the name "The" and the second one would be renamed by the tree.
 	button.name = "Row%d" % _buttons.size()
-	button.theme_type_variation = &"PhoneRow"
 	button.custom_minimum_size = Vector2(0, 28)
 	button.add_theme_font_size_override("font_size", 10)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.text = text
 	button.pressed.connect(action)
 	button.mouse_entered.connect(button.grab_focus)
+	STYLE.apply_row(button, GPS_ACCENT)
 	_column.add_child(button)
 	_buttons.append(button)
 

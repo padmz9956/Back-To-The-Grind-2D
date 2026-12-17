@@ -26,6 +26,11 @@ extends CanvasLayer
 # It takes the slot above the question while the answers are up, and the line
 # that was there comes back when the list closes.
 #
+# A LIST CAN SCROLL: `ask(options, note, true)` puts the answers in a fixed-height
+# window, one wide row each, with a vertical scroll. Every row stays in the list,
+# so a long list (the standoff phrases) is never cut at four slots; Up and Down
+# walk the rows, and the window scrolls to keep the focused row in sight.
+#
 # STYLE: every colour and font size in the box — the outer frame, the inner
 # panel, the speaker names, the lines, the rules under the names, the next-line
 # arrow, the answers and the portrait tints — comes from
@@ -57,6 +62,15 @@ const CHOICE_GAP: int = 8
 # The height the answers may use, whatever their number: one more answer makes
 # the cells shorter rather than making the box taller.
 const CHOICE_BAND: float = 162.0
+# A scrolling list: one column of fixed-height rows in a fixed-height window.
+# Three rows are in sight at once, and the rest wait below the scroll.
+const LIST_ROW_HEIGHT: float = 52.0
+const LIST_SEPARATION: int = 2
+const LIST_ROWS: int = 3
+const LIST_HEIGHT: float = LIST_ROW_HEIGHT * LIST_ROWS + LIST_SEPARATION * (LIST_ROWS - 1)
+const LIST_WIDTH: float = 264.0
+const HINT_DEFAULT: String = "ARROWS MOVE   ENTER OK   ESC BACK"
+const HINT_SCROLL: String = "UP/DOWN   ENTER   ESC"
 const TEXT_RIGHT: float = 572.0
 const NARROW_TEXT_RIGHT: float = 292.0
 ## The speaker name over a note: the note is the game talking, not a person.
@@ -82,6 +96,10 @@ var asking: bool = false
 var awaiting_owner: bool = false
 
 var _choices: GridContainer = null
+## The fixed-height scrolling list, used when ask() is called with `scroll`.
+var _list_scroll: ScrollContainer = null
+var _list_box: VBoxContainer = null
+var _scrolling: bool = false
 var _choice_hint: Label = null
 var _cursor: Label = null
 var _choice_buttons: Array[Button] = []
@@ -202,21 +220,20 @@ func _finish_typing() -> void:
 ## Show the answers beside the last line. The conversation must still be up: the
 ## last line is the question the player answers, and it keeps its place. `note`
 ## is game state the choice needs, shown above the question; it is empty for
-## every list that does not need one.
-func ask(options: Array[Dictionary], note: String = "") -> void:
+## every list that does not need one. With `scroll`, the answers go in the
+## fixed-height one-column scrolling list instead of the grid.
+func ask(options: Array[Dictionary], note: String = "", scroll: bool = false) -> void:
 	if not is_displaying or asking:
 		return
 	asking = true
 	awaiting_owner = false
-	# Finished before the grid is built, so nobody reads half a question beside
-	# the answers.
+	# Finished before the answers are built, so nobody reads half a question
+	# beside them.
 	_finish_typing()
 	arrow.visible = false
 	_narrow_text()
 	_show_note(note)
-	_fill_choices(options)
-	_choices.visible = true
-	_choice_hint.visible = true
+	_fill_choices(options, scroll)
 	# The press that ended the conversation belongs to it: taking the focus on
 	# the next frame keeps it from also pressing the first answer.
 	_focus_first_choice.call_deferred()
@@ -241,16 +258,32 @@ func _build_choices() -> void:
 	_choices.visible = false
 	inner.add_child(_choices)
 
+	# The scrolling list sits in the same answer band as the grid, so the box
+	# keeps its size and the last line stays where it is. Its height is fixed:
+	# extra rows scroll instead of pushing the list out of the box.
+	_list_scroll = ScrollContainer.new()
+	_list_scroll.name = "ScrollList"
+	_list_scroll.position = Vector2(CHOICE_LEFT, CHOICE_TOP)
+	_list_scroll.size = Vector2(LIST_WIDTH, LIST_HEIGHT)
+	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The focused row has to come into view when the arrow keys move past the
+	# visible rows, or the player can pick a phrase he cannot see.
+	_list_scroll.follow_focus = true
+	_list_scroll.visible = false
+	inner.add_child(_list_scroll)
+	_list_box = VBoxContainer.new()
+	_list_box.name = "Rows"
+	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list_box.add_theme_constant_override("separation", LIST_SEPARATION)
+	_list_scroll.add_child(_list_box)
+	# The cursor is a label beside the answers, so it follows the scroll too.
+	_list_scroll.get_v_scroll_bar().value_changed.connect(_on_list_scrolled)
+
 	_choice_hint = Label.new()
 	_choice_hint.name = "ChoiceHint"
 	_choice_hint.theme_type_variation = &"MutedLabel"
-	_choice_hint.text = "ARROWS MOVE   ENTER OK   ESC BACK"
 	_choice_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_choice_hint.add_theme_font_size_override("font_size", 10)
-	# Under the last line, clear of the answers, whatever their number, and to the
-	# right of the level chip the HUD draws over the box's bottom-left corner.
-	_choice_hint.position = Vector2(210.0, 172.0)
-	_choice_hint.size = Vector2(300.0, 14.0)
 	_choice_hint.visible = false
 	inner.add_child(_choice_hint)
 
@@ -266,25 +299,45 @@ func _build_choices() -> void:
 	inner.add_child(_cursor)
 
 ## One button per answer, in the order the NPC handed them over. A locked answer
-## stays on screen, greyed and named with its level.
-func _fill_choices(options: Array[Dictionary]) -> void:
+## stays on screen, greyed and named with its level. With `scroll` the answers
+## go in the fixed-height one-column list, whose rows scroll under Up and Down.
+func _fill_choices(options: Array[Dictionary], scroll: bool) -> void:
 	_clear_choices()
-	# One or two answers stand in a single column, like the short list a passer-by
-	# offers; three or more use the 2 x 2 grid. Both fill the same band, so the
-	# box does not change size with the number of answers. An answer that asks for
-	# `wide` keeps the whole list in one column: a bag item's name is longer than
-	# a 128-wide cell can show.
-	var wide: bool = false
-	for option in options:
-		if bool(option.get("wide", false)):
-			wide = true
-			break
-	_choices.columns = 1 if wide or options.size() <= 2 else 2
-	var cell_width: float = CHOICE_CELL.x if _choices.columns == 2 \
-			else CHOICE_CELL.x * 2.0 + float(CHOICE_GAP)
-	var rows: int = ceili(float(options.size()) / float(_choices.columns))
-	var cell_height: float = minf(CHOICE_CELL.y,
-			(CHOICE_BAND - float(CHOICE_GAP) * float(rows - 1)) / float(rows))
+	_scrolling = scroll
+	_choices.visible = not scroll
+	_list_scroll.visible = scroll
+	_choice_hint.visible = true
+	var container: Control = _choices
+	var cell_width: float = CHOICE_CELL.x
+	var cell_height: float = CHOICE_CELL.y
+	if scroll:
+		container = _list_box
+		_list_scroll.scroll_vertical = 0
+		# The list reaches lower than the grid, so the hint sits in the gap
+		# between the level chip and the list instead of over the last row.
+		_choice_hint.text = HINT_SCROLL
+		_choice_hint.position = Vector2(152.0, 172.0)
+		_choice_hint.size = Vector2(150.0, 14.0)
+	else:
+		# One or two answers stand in a single column, like the short list a
+		# passer-by offers; three or more use the 2 x 2 grid. Both fill the same
+		# band, so the box does not change size with the number of answers. An
+		# answer that asks for `wide` keeps the whole list in one column: a bag
+		# item's name is longer than a 128-wide cell can show.
+		_choice_hint.text = HINT_DEFAULT
+		_choice_hint.position = Vector2(210.0, 172.0)
+		_choice_hint.size = Vector2(300.0, 14.0)
+		var wide: bool = false
+		for option in options:
+			if bool(option.get("wide", false)):
+				wide = true
+				break
+		_choices.columns = 1 if wide or options.size() <= 2 else 2
+		cell_width = CHOICE_CELL.x if _choices.columns == 2 \
+				else CHOICE_CELL.x * 2.0 + float(CHOICE_GAP)
+		var rows: int = ceili(float(options.size()) / float(_choices.columns))
+		cell_height = minf(CHOICE_CELL.y,
+				(CHOICE_BAND - float(CHOICE_GAP) * float(rows - 1)) / float(rows))
 	for option in options:
 		var id: StringName = StringName(str(option.get("id", "")))
 		if id == &"":
@@ -297,34 +350,62 @@ func _fill_choices(options: Array[Dictionary]) -> void:
 				if locked else label
 		button.disabled = locked
 		button.theme_type_variation = &"DialogueAnswer"
-		button.custom_minimum_size = Vector2(cell_width, cell_height)
+		if scroll:
+			button.custom_minimum_size = Vector2(0, LIST_ROW_HEIGHT)
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else:
+			button.custom_minimum_size = Vector2(cell_width, cell_height)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		# A press picks, not a release: the player hits the answer with the same
 		# key he talks with, so one tap is one choice.
 		button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		button.mouse_entered.connect(button.grab_focus)
-		button.focus_entered.connect(_place_cursor.bind(button))
+		button.focus_entered.connect(_on_choice_focused.bind(button))
 		button.pressed.connect(_choose.bind(id))
-		_choices.add_child(button)
+		container.add_child(button)
 		_choice_buttons.append(button)
 
 func _clear_choices() -> void:
 	for button in _choice_buttons:
 		# Out of the container now: a row freed later would still be a child while
 		# the next set is named.
-		_choices.remove_child(button)
+		button.get_parent().remove_child(button)
 		button.queue_free()
 	_choice_buttons.clear()
+	_scrolling = false
 	_choices.visible = false
+	_list_scroll.visible = false
 	_choice_hint.visible = false
 	_cursor.visible = false
 
-func _place_cursor(button: Button) -> void:
+func _on_choice_focused(button: Button) -> void:
 	if not asking:
 		return
-	_cursor.position = _choices.position + button.position \
-			+ Vector2(6.0, button.size.y * 0.5 - 9.0)
+	_place_cursor(button)
+
+## The arrow beside the focused answer is drawn over the box, not inside the
+## list, so it is placed from the button's place on screen: the same sums work for
+## the grid and for a row the scrolling list has moved.
+func _place_cursor(button: Button) -> void:
+	if not asking or not is_instance_valid(button) or not button.is_inside_tree():
+		return
+	var inner: Control = bottom_text.get_parent()
+	var top_left: Vector2 = button.get_global_rect().position - inner.get_global_rect().position
+	_cursor.position = top_left + Vector2(6.0, button.size.y * 0.5 - 9.0)
 	_cursor.visible = true
+
+## Called when the scrolling list moves: the cursor keeps its row. The list's
+## rows move after the scroll value changes, so the cursor is placed next idle.
+func _on_list_scrolled(_value: float) -> void:
+	if asking and _scrolling:
+		_place_cursor_on_focus.call_deferred()
+
+func _place_cursor_on_focus() -> void:
+	if not asking or not _scrolling:
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused is Button:
+		_place_cursor(focused as Button)
 
 ## The first answer that can be picked: the first one itself may be locked.
 ## The call is deferred, so the box or its answers may have closed or left the
@@ -465,6 +546,18 @@ func _tint_portrait(sprite: Sprite2D, target: Color) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not asking:
+		return
+	# A scrolling list walks its rows with Up and Down; follow_focus scrolls the
+	# window, and the ends stop instead of wrapping.
+	if _scrolling and not _choice_buttons.is_empty() \
+			and (event.is_action_pressed("ui_up", true) \
+			or event.is_action_pressed("ui_down", true)):
+		var step: int = -1 if event.is_action_pressed("ui_up", true) else 1
+		var focused: Control = get_viewport().gui_get_focus_owner()
+		var current: int = maxi(_choice_buttons.find(focused), 0)
+		var next: int = clampi(current + step, 0, _choice_buttons.size() - 1)
+		_choice_buttons[next].grab_focus()
+		get_viewport().set_input_as_handled()
 		return
 	# Esc leaves, which is the last answer on every list.
 	if event.is_action_pressed("ui_cancel"):

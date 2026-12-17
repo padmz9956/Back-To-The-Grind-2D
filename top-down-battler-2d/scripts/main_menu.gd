@@ -12,9 +12,7 @@ const OPTIONS_MENU := preload("res://scripts/ui/options_menu.gd")
 @onready var cursor: Polygon2D = $Cursor
 @onready var music: AudioStreamPlayer = $Music
 
-# Matches the triangle drawn in the scene, so the cursor can be centred on a
-# button without waiting for a layout pass to measure it.
-const CURSOR_SIZE: Vector2 = Vector2(13, 18)
+# How far the arrow sits to the left of the focused command.
 const CURSOR_GAP: float = 12.0
 
 # The options panel, made on first use and kept afterwards.
@@ -39,21 +37,24 @@ func _ready():
 		button.focus_entered.connect(_on_button_focused.bind(button))
 
 	# Give a button focus so the arrow keys / D-pad and Enter / A work here.
-	# Without this the menu only responds to the mouse.
+	# Without this the menu only responds to the mouse. The focus signal moves
+	# the arrow once the row has finished laying out.
 	new_game_button.grab_focus()
-	_place_cursor.call_deferred(new_game_button)
 	_start_music()
 
-# The arrow marks the focused command; nothing else in the row is boxed, so the
-# artwork stays visible behind the text.
+# The arrow marks the focused command; nothing else in the row is boxed.
 func _on_button_focused(button: Button) -> void:
 	_place_cursor.call_deferred(button)
 
 func _place_cursor(button: Button) -> void:
 	if not button.is_inside_tree():
 		return
-	var row_y: float = button.global_position.y + (button.size.y - CURSOR_SIZE.y) * 0.5
-	cursor.position = Vector2(button.global_position.x - CURSOR_SIZE.x - CURSOR_GAP, row_y)
+	var arrow: Vector2 = Vector2.ZERO
+	for point in cursor.polygon:
+		arrow = arrow.max(point)
+	var row_y: float = button.global_position.y + (button.size.y - arrow.y) * 0.5
+	cursor.position = Vector2(button.global_position.x - arrow.x - CURSOR_GAP, row_y)
+	cursor.visible = true
 
 # Title theme. It lives on this scene's own AudioStreamPlayer, so it lasts exactly
 # as long as the menu does: the WAV is imported with a forward loop over the whole

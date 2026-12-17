@@ -1,9 +1,9 @@
 extends Node
 
 ## Checks the standoff menu that now stands in front of a fight: the four
-## answers, the phrase roll and its odds, the relationship the phrases move, the
-## item path, the way out, and that a phrase that lands wrong still starts the
-## battle.
+## answers, the phrase roll and its odds, the scrolling phrase list, the
+## relationship the phrases move, the item path, the way out, and that a phrase
+## that lands wrong still starts the battle.
 ##
 ## HOW TO RUN, like tools/playtest.gd:
 ##
@@ -176,6 +176,12 @@ func _check_standoff() -> void:
 	box._choose(&"social")
 	_want("the phrase list", _labels(box),
 		["CALM HIM\n55% CHANCE", "IMPRESS HIM\n35% CHANCE", "BACK"])
+	# The list is the fixed-height scrolling list, one wide row per standoff
+	# phrase, not a 2 x 2 grid.
+	_want("the phrase list is a scrolling list",
+		[box._scrolling, box._list_scroll.visible, box._choices.visible], [true, true, false])
+	_want("every standoff phrase is listed with BACK", _labels(box).size(),
+		PHRASES.standoff().size() + 1)
 	# Where he stands is said with the list, before a phrase is picked: the odds
 	# only tell the player something once he can see the standing behind them.
 	_want("the standing heads the list", box.top_name.text, "STANDING")
@@ -185,6 +191,9 @@ func _check_standoff() -> void:
 	# The line the note took comes back as it was, in place of the note.
 	_want("the standing leaves with the list", [box.top_name.text, box.top_text.text],
 		["HERO", "\"Not my department.\""])
+
+	# The scrolling list with more rows than its window holds.
+	await _check_phrase_scroll(box)
 
 	# The odds are the roll's own rule, so goodwill shows in them: the same two
 	# phrases are easier with a friend.
@@ -215,6 +224,109 @@ func _check_standoff() -> void:
 	scene.start_conversation(npc)
 	await _to_answers(scene)
 	_want("a beaten enemy's answers", _labels(box), ["SOCIAL SKILLS", "USE ITEM", "LEAVE"])
+
+## A list longer than the scrolling window: Up and Down walk every row, the
+## window scrolls to keep the focused row in view, the cursor follows the row,
+## the height and the standing note stay put, and the ends stop instead of
+## wrapping. Reopening resets the scroll, and Enter picks the last row. The rows
+## are synthetic here so the test does not change the real phrase table; the
+## standoff's own list above uses the same mode.
+func _check_phrase_scroll(box: Node) -> void:
+	var options: Array[Dictionary] = []
+	for i in 6:
+		options.append({
+			"id": StringName("phrase:test%d" % i),
+			"label": "TEST PHRASE %d\n55%% CHANCE" % (i + 1),
+		})
+	options.append({"id": &"back", "label": "BACK"})
+	box._hide_answers()
+	box.ask(options, "NEUTRAL (ROLL +0)", true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var scroll: ScrollContainer = box._list_scroll
+	var bar: VScrollBar = scroll.get_v_scroll_bar()
+	var height: float = scroll.size.y
+	var view_rect: Rect2 = scroll.get_global_rect()
+	print("PROBE social: scroll list window %.0f px, list %.0f px, scroll %.0f of %.0f" % [
+		bar.page, bar.max_value, bar.value, bar.max_value - bar.page])
+	_want("the scrolling list shows all its rows", _labels(box).size(), options.size())
+	_ok("the scrolling list keeps its fixed height", is_equal_approx(height, 160.0))
+	_ok("a list longer than the window scrolls", bar.max_value > bar.page)
+	_want("the list opens on the first row", _focused_row(box), 0)
+	_ok("the first row starts in view", _in_view(_row_rect(box, 0), view_rect))
+	_ok("the scroll hint is clear of the list",
+		box._choice_hint.visible and not box._choice_hint.get_global_rect().intersects(view_rect))
+	_ok("the scroll hint fits its box",
+		box._choice_hint.get_minimum_size().x <= box._choice_hint.size.x + 0.5)
+	_ok("the cursor marks the first row", _cursor_on_row(box, 0))
+
+	# Down walks row by row and scrolls the window when the row leaves the view.
+	for i in 4:
+		await _press(KEY_DOWN)
+	_want("DOWN moves the focus four rows", _focused_row(box), 4)
+	print("PROBE social: after four DOWN scroll %.0f, focused row %.0f..%.0f in view %.0f..%.0f" % [
+		bar.value, _row_rect(box, 4).position.y, _row_rect(box, 4).end.y,
+		view_rect.position.y, view_rect.end.y])
+	_ok("DOWN scrolls the window down", bar.value > 0.0)
+	_ok("the focused row is in view", _in_view(_row_rect(box, 4), view_rect))
+	_ok("the list height is unchanged", is_equal_approx(scroll.size.y, height))
+	_ok("the cursor follows the focused row", _cursor_on_row(box, 4))
+	_want("the standing note stays while the list scrolls",
+		[box.top_name.text, box.top_text.text], ["STANDING", "NEUTRAL (ROLL +0)"])
+
+	# Up walks back and brings the top back into sight; the top stops the walk.
+	for i in 4:
+		await _press(KEY_UP)
+	_want("UP moves the focus back to the first row", _focused_row(box), 0)
+	await _press(KEY_UP)
+	_want("UP at the top stays on the first row", _focused_row(box), 0)
+	_ok("UP scrolls the window back", bar.value <= 0.5)
+	_ok("the cursor is back on the first row", _cursor_on_row(box, 0))
+
+	# Down at the end stops on the last row, not past it. A reopened list starts
+	# again at the top with its scroll reset.
+	for i in 12:
+		await _press(KEY_DOWN)
+	var last: int = options.size() - 1
+	_want("DOWN stops on the last row", _focused_row(box), last)
+	_ok("the last row is in view", _in_view(_row_rect(box, last), view_rect))
+	_ok("the cursor marks the last row", _cursor_on_row(box, last))
+	await _press(KEY_DOWN)
+	_want("DOWN at the end stays on the last row", _focused_row(box), last)
+	box._hide_answers()
+	box.ask(options, "NEUTRAL (ROLL +0)", true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_want("a reopened list starts on the first row", _focused_row(box), 0)
+	_ok("a reopened list resets its scroll", bar.value <= 0.5)
+
+	# Enter picks BACK through the list and brings the standoff menu back.
+	for i in 12:
+		await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	_want("ENTER picks BACK from the scroll list", _labels(box),
+		["FIGHT", "SOCIAL SKILLS", "USE ITEM", "LEAVE"])
+	_ok("the scroll list closes with its list",
+		not box._scrolling and not box._list_scroll.visible and box._choices.visible)
+
+func _focused_row(box: Node) -> int:
+	return box._choice_buttons.find(box.get_viewport().gui_get_focus_owner())
+
+func _row_rect(box: Node, row: int) -> Rect2:
+	return (box._choice_buttons[row] as Button).get_global_rect()
+
+func _in_view(rect: Rect2, view: Rect2) -> bool:
+	return rect.position.y >= view.position.y - 0.5 and rect.end.y <= view.end.y + 0.5
+
+func _cursor_on_row(box: Node, row: int) -> bool:
+	if not box._cursor.visible or row < 0 or row >= box._choice_buttons.size():
+		return false
+	var rect: Rect2 = _row_rect(box, row)
+	var center: Vector2 = box._cursor.get_global_rect().get_center()
+	if not rect.grow(1.0).has_point(center):
+		print("PROBE social: cursor at %s, row %d is %s" % [center, row, rect])
+		return false
+	return true
 
 func _check_item() -> void:
 	Game.flags.clear()

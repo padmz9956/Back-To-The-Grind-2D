@@ -1,6 +1,10 @@
 class_name InventoryGrid
 extends Control
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const InventoryEntry := preload("res://scripts/items/inventory_entry.gd")
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The bag's grid, drawn and hit-tested. A view only: it owns no items, it is
 ## handed the entries to draw and reports which cell the mouse is on or clicked.
 ## Everything that changes the bag happens in Inventory through the screen, which

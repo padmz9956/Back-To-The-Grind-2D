@@ -1,5 +1,8 @@
 extends Control
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The MOVES window: the four moves a fight offers, and every move the hero has
 ## learned under them.
 ##

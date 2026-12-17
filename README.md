@@ -1,1 +1,2 @@
-<img width="1344" height="756" alt="BTTG_TitleScreen" src="https://github.com/user-attachments/assets/4966b087-f042-4cf1-b613-3d61044a6a79" />
+<img width="1344" height="756" alt="BTTG_TitleScreen" src="https://github.com/user-attachments/assets/360bd247-9031-4734-926c-67127a68e9f4" />
+

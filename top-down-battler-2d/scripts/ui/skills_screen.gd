@@ -1,5 +1,8 @@
 extends Control
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The skill sheet: Theodore's seven attributes, the points waiting to be spent,
 ## and what the next point buys.
 ##

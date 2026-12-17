@@ -1,5 +1,9 @@
 extends Node
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const ItemData := preload("res://scripts/items/item_data.gd")
+const InventoryEntry := preload("res://scripts/items/inventory_entry.gd")
+
 ## Inventory — the bag: a grid of cells that items occupy, plus the one outfit the
 ## hero is wearing and the one weapon he is holding.
 ##
@@ -861,7 +865,7 @@ func load_data(data: Dictionary) -> void:
 	if items is Array:
 		for raw in (items as Array):
 			if raw is Dictionary:
-				var entry := InventoryEntry.from_dict(raw as Dictionary)
+				var entry = InventoryEntry.from_dict(raw as Dictionary)
 				if entry != null:
 					_entries.append(entry)
 					_next_uid = maxi(_next_uid, entry.uid + 1)

@@ -1,5 +1,8 @@
 extends Control
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const UiSound := preload("res://scripts/ui/ui_sound.gd")
+
 ## The computer on Theodore's bedroom desk: a pixel screen that fills the page
 ## like a monitor, with a desktop on it.
 ##

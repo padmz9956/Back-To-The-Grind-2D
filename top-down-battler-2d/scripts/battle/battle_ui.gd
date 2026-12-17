@@ -1,5 +1,8 @@
 extends Node
 
+# By path, not by class name: a fresh copy without the .godot class cache still parses.
+const InventoryEntry := preload("res://scripts/items/inventory_entry.gd")
+
 ## The battle's screen: the message line, both health bars, the command menu, the
 ## move list, the bag list and the game-over panel that live in battle.tscn.
 ##
