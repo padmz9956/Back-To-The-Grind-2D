@@ -45,6 +45,7 @@ const MAP_SCREEN := preload("res://scripts/ui/phone_map.gd")
 ## The letters and the numbers the run's words are built from, shared with the
 ## computer's mail so the two screens cannot drift apart.
 const RUN := preload("res://scripts/ui/run_copy.gd")
+const STYLE := preload("res://scripts/ui/phone_style.gd")
 
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
 ## The time-block reason the menu uses; the clock HUD and money HUD read it.
@@ -116,7 +117,6 @@ var _cal_season: int = -1
 var _cal_year: int = 1
 
 var _root: Control = null
-var _backdrop: Control = null
 var _status_time: Label = null
 var _list: VBoxContainer = null
 var _map: Control = null
@@ -174,11 +174,11 @@ func _build() -> void:
 	screen.clip_contents = true
 	shell.add_child(screen)
 
-	_backdrop = PhoneBackdrop.new()
-	_backdrop.name = "Backdrop"
-	_backdrop.size = screen.size
-	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.add_child(_backdrop)
+	var backdrop := PhoneBackdrop.new()
+	backdrop.name = "Backdrop"
+	backdrop.size = screen.size
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(backdrop)
 
 	_build_status_bar(screen)
 	_build_content(screen)
@@ -372,7 +372,6 @@ func _render() -> void:
 		_list.remove_child(child)
 		child.queue_free()
 	_status_time.text = _clock_text()
-	_backdrop.visible = _app == &""
 	if _app == &"":
 		_build_home()
 	else:
@@ -421,7 +420,7 @@ func _tile_style(colour: Color, active: bool) -> StyleBoxFlat:
 	style.border_color = Color(1.0, 1.0, 1.0, 0.95) if active else Color(1.0, 1.0, 1.0, 0.16)
 	style.set_border_width_all(2 if active else 1)
 	style.set_corner_radius_all(16)
-	style.shadow_color = Color(colour.r, colour.g, colour.b, 0.45 if active else 0.22)
+	style.shadow_color = Color(colour, 0.45 if active else 0.22)
 	style.shadow_size = 7 if active else 4
 	style.shadow_offset = Vector2(0.0, 2.0)
 	return style
@@ -450,22 +449,21 @@ func _build_home() -> void:
 
 		var tile := Button.new()
 		tile.name = "%sTile" % String(app["id"]).capitalize()
-		tile.theme_type_variation = &"PhoneTile"
 		tile.custom_minimum_size = Vector2(TILE_SIZE, TILE_SIZE)
 		tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tile.pressed.connect(_open_app.bind(app["id"]))
 		# Focus follows the pointer, the way the pause menu's rows do.
 		tile.mouse_entered.connect(tile.grab_focus)
-		tile.add_theme_stylebox_override("normal", _tile_style(colour, false))
-		tile.add_theme_stylebox_override("hover", _tile_style(colour, true))
-		tile.add_theme_stylebox_override("pressed", _tile_style(colour, true))
-		tile.add_theme_stylebox_override("focus", _tile_style(colour, true))
+		var normal := _tile_style(colour, false)
+		var active := _tile_style(colour, true)
+		tile.add_theme_stylebox_override("normal", normal)
+		for state in [&"hover", &"pressed", &"focus"]:
+			tile.add_theme_stylebox_override(state, active)
 		cell.add_child(tile)
 
 		var icon := PhoneIcon.new()
 		icon.kind = app["icon"]
-		icon.main = Color(1.0, 1.0, 1.0, 0.98)
-		icon.detail = colour.darkened(0.1)
+		icon.ink = colour.darkened(0.1)
 		icon.position = Vector2((TILE_SIZE - ICON_SIZE) * 0.5, (TILE_SIZE - ICON_SIZE) * 0.5)
 		icon.size = Vector2(ICON_SIZE, ICON_SIZE)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -489,22 +487,24 @@ func _build_home() -> void:
 	_list.add_child(hint)
 
 func _build_header(title: String) -> void:
+	var accent := _app_colour()
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 6)
 	_list.add_child(header)
 
 	var back := Button.new()
 	back.name = "Back"
-	back.theme_type_variation = &"PhoneRow"
 	back.custom_minimum_size = Vector2(38.0, 22.0)
 	back.text = "BACK"
 	back.add_theme_font_size_override("font_size", 9)
 	back.pressed.connect(_back)
+	STYLE.apply_row(back, accent)
 	header.add_child(back)
 
 	var label := Label.new()
 	label.theme_type_variation = &"PhoneTitle"
 	label.text = title
+	label.add_theme_color_override("font_color", accent.lightened(0.35))
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(label)
 
@@ -642,22 +642,22 @@ func _add_calendar_nav(season: int, year: int) -> void:
 
 	var centre := Button.new()
 	centre.name = "Season"
-	centre.theme_type_variation = &"PhoneRow"
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	centre.text = "%s  YEAR %d" % [String(GameClock.SEASON_NAMES[season]).to_upper(), year]
 	centre.add_theme_font_size_override("font_size", 9)
 	centre.pressed.connect(_go_to_today)
+	STYLE.apply_row(centre, _app_colour())
 	nav.add_child(centre)
 
 	_add_nav_button(nav, ">", _shift_season.bind(1))
 
 func _add_nav_button(parent: Control, text: String, callback: Callable) -> void:
 	var button := Button.new()
-	button.theme_type_variation = &"PhoneRow"
 	button.custom_minimum_size = Vector2(26.0, 22.0)
 	button.text = text
 	button.add_theme_font_size_override("font_size", 11)
 	button.pressed.connect(callback)
+	STYLE.apply_row(button, _app_colour())
 	parent.add_child(button)
 
 ## A season on, or a season back, over the year ends both ways. The clock is not
@@ -779,11 +779,11 @@ func _unread_count() -> int:
 ## the button so the pad and the pointer both work.
 func _add_row(title: String, sub: String, id: StringName) -> void:
 	var button := Button.new()
-	button.theme_type_variation = &"PhoneRow"
 	button.custom_minimum_size = Vector2(0, 38)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(_on_row.bind(id))
 	button.mouse_entered.connect(button.grab_focus)
+	STYLE.apply_row(button, _row_colour(id))
 	_list.add_child(button)
 
 	var box := VBoxContainer.new()
@@ -810,9 +810,10 @@ func _add_row(title: String, sub: String, id: StringName) -> void:
 func _add_card(heading: String, value: String,
 		tint: Color = Color.TRANSPARENT) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.theme_type_variation = &"PhoneCard"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var accent: Color = tint if tint.a > 0.0 else _app_colour()
+	panel.add_theme_stylebox_override("panel", STYLE.card_style(accent))
 	_list.add_child(panel)
 
 	var box := VBoxContainer.new()
@@ -822,6 +823,7 @@ func _add_card(heading: String, value: String,
 	var head := Label.new()
 	head.theme_type_variation = &"PhoneHint"
 	head.text = heading
+	head.add_theme_color_override("font_color", accent.lightened(0.35))
 	box.add_child(head)
 
 	if not value.is_empty():
@@ -844,6 +846,7 @@ func _add_card_line(box: VBoxContainer, text: String,
 func _add_bubble(text: String, mine: bool) -> void:
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"PhoneBubbleRight" if mine else &"PhoneBubbleLeft"
+	panel.add_theme_stylebox_override("panel", STYLE.bubble_style(_app_colour(), mine))
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_END if mine else Control.SIZE_SHRINK_BEGIN
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list.add_child(panel)
@@ -861,6 +864,7 @@ func _add_hint(text: String) -> void:
 	var label := Label.new()
 	label.theme_type_variation = &"PhoneHint"
 	label.text = text
+	label.add_theme_color_override("font_color", _app_colour().lightened(0.35))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_list.add_child(label)
 
@@ -882,6 +886,24 @@ func _app_title() -> String:
 		if app["id"] == _app:
 			return String(app["label"])
 	return ""
+
+## The colour of an app, or of the open app when none is named. On the home screen
+## there is no app, so the notices card takes the notices colour.
+func _app_colour(app: StringName = &"") -> Color:
+	if app == &"":
+		app = _app if _app != &"" else &"notices"
+	for entry in APPS:
+		if entry["id"] == app:
+			return entry["color"]
+	return STYLE.DEFAULT_ACCENT
+
+## A row that opens another app takes that app's colour, so the notices page shows
+## the colour of each app it points at.
+func _row_colour(id: StringName) -> Color:
+	var key := String(id)
+	if key.begins_with("app:"):
+		return _app_colour(StringName(key.trim_prefix("app:")))
+	return _app_colour()
 
 # --- The words, from the run ----------------------------------------------
 ## One thread said now, as bubbles. `mine` puts a line in his own bubble.
@@ -1165,46 +1187,37 @@ func _first_button(node: Node) -> Button:
 	return null
 
 # --- Icons ----------------------------------------------------------------
-## Soft colour glows behind the home grid. They stay clear of the screen's rounded
-## corners, which the screen clips.
+## Soft colour glows behind the phone screen. They stay clear of the screen's
+## rounded corners, which the screen clips.
 class PhoneBackdrop extends Control:
-	var _purple: GradientTexture2D = null
-	var _pink: GradientTexture2D = null
-	var _teal: GradientTexture2D = null
+	var _glow: GradientTexture2D = null
 
 	func _ready() -> void:
-		_purple = _glow(Color(0.38, 0.29, 0.95, 0.5))
-		_pink = _glow(Color(0.98, 0.26, 0.56, 0.42))
-		_teal = _glow(Color(0.08, 0.72, 0.78, 0.42))
-
-	func _glow(colour: Color) -> GradientTexture2D:
 		var gradient := Gradient.new()
 		gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
 		gradient.colors = PackedColorArray([
-			Color(colour.r, colour.g, colour.b, colour.a),
-			Color(colour.r, colour.g, colour.b, colour.a * 0.35),
-			Color(colour.r, colour.g, colour.b, 0.0),
+			Color(1.0, 1.0, 1.0, 1.0),
+			Color(1.0, 1.0, 1.0, 0.35),
+			Color(1.0, 1.0, 1.0, 0.0),
 		])
-		var texture := GradientTexture2D.new()
-		texture.gradient = gradient
-		texture.fill = GradientTexture2D.FILL_RADIAL
-		texture.fill_from = Vector2(0.5, 0.5)
-		texture.fill_to = Vector2(1.0, 0.5)
-		texture.width = 128
-		texture.height = 128
-		return texture
+		_glow = GradientTexture2D.new()
+		_glow.gradient = gradient
+		_glow.fill = GradientTexture2D.FILL_RADIAL
+		_glow.fill_from = Vector2(0.5, 0.5)
+		_glow.fill_to = Vector2(1.0, 0.5)
+		_glow.width = 128
+		_glow.height = 128
 
 	func _draw() -> void:
 		var w: float = size.x
 		var h: float = size.y
-		_blob(_purple, Vector2(w * 0.5, 42.0), 96.0)
-		_blob(_pink, Vector2(w - 8.0, h * 0.42), 80.0)
-		_blob(_teal, Vector2(12.0, h * 0.79), 78.0)
+		_blob(Vector2(w * 0.5, 42.0), 96.0, Color(0.38, 0.29, 0.95, 0.5))
+		_blob(Vector2(w - 8.0, h * 0.42), 80.0, Color(0.98, 0.26, 0.56, 0.42))
+		_blob(Vector2(12.0, h * 0.79), 78.0, Color(0.08, 0.72, 0.78, 0.42))
 
-	func _blob(texture: GradientTexture2D, centre: Vector2, radius: float) -> void:
-		if texture != null:
-			draw_texture_rect(texture,
-					Rect2(centre - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false)
+	func _blob(centre: Vector2, radius: float, tint: Color) -> void:
+		var extent := Vector2(radius, radius)
+		draw_texture_rect(_glow, Rect2(centre - extent, extent * 2.0), false, tint)
 
 ## The app icons, drawn rather than shipped as art, so a prototype does not
 ## carry five bitmaps that the real design would replace anyway. The main colour
@@ -1212,12 +1225,10 @@ class PhoneBackdrop extends Control:
 ## The shapes are only as detailed as a 26 px tile can show.
 class PhoneIcon extends Control:
 	var kind: StringName = &""
-	var main: Color = Color(1, 1, 1, 0.98)
-	var detail: Color = Color(0.07, 0.085, 0.11, 1)
+	var ink: Color = Color(0.07, 0.085, 0.11, 1)
 
 	func _draw() -> void:
-		var accent: Color = main
-		var ink: Color = detail
+		var accent := Color(1.0, 1.0, 1.0, 0.98)
 		var box := Vector2(size.x, size.y)
 		match kind:
 			&"bubble":
