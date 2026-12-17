@@ -67,15 +67,15 @@ const ICON_SIZE: float = 26.0
 ## The home screen, in the order the grid fills. `icon` picks the shape PhoneIcon
 ## draws, so a new app is one line here plus a builder in _render().
 const APPS: Array[Dictionary] = [
-	{"id": &"calendar", "label": "CALENDAR", "icon": &"calendar"},
-	{"id": &"notices", "label": "NOTICES", "icon": &"bell"},
-	{"id": &"texts", "label": "TEXTS", "icon": &"bubble"},
-	{"id": &"mail", "label": "MAIL", "icon": &"envelope"},
-	{"id": &"bank", "label": "BANK", "icon": &"card"},
-	{"id": &"bills", "label": "BILLS", "icon": &"bill"},
-	{"id": &"gps", "label": "GPS", "icon": &"pin"},
-	{"id": &"web", "label": "WEB", "icon": &"globe"},
-	{"id": &"phrases", "label": "PHRASES", "icon": &"lines"},
+	{"id": &"calendar", "label": "CALENDAR", "icon": &"calendar", "color": Color(0.96, 0.36, 0.45)},
+	{"id": &"notices", "label": "NOTICES", "icon": &"bell", "color": Color(0.98, 0.55, 0.18)},
+	{"id": &"texts", "label": "TEXTS", "icon": &"bubble", "color": Color(0.13, 0.78, 0.57)},
+	{"id": &"mail", "label": "MAIL", "icon": &"envelope", "color": Color(0.16, 0.55, 0.98)},
+	{"id": &"bank", "label": "BANK", "icon": &"card", "color": Color(0.56, 0.37, 0.96)},
+	{"id": &"bills", "label": "BILLS", "icon": &"bill", "color": Color(0.91, 0.27, 0.60)},
+	{"id": &"gps", "label": "GPS", "icon": &"pin", "color": Color(0.08, 0.71, 0.79)},
+	{"id": &"web", "label": "WEB", "icon": &"globe", "color": Color(0.32, 0.43, 0.98)},
+	{"id": &"phrases", "label": "PHRASES", "icon": &"lines", "color": Color(0.26, 0.68, 0.36)},
 ]
 
 ## The three texts. None of their words are written here: an entry names the part
@@ -116,6 +116,7 @@ var _cal_season: int = -1
 var _cal_year: int = 1
 
 var _root: Control = null
+var _backdrop: Control = null
 var _status_time: Label = null
 var _list: VBoxContainer = null
 var _map: Control = null
@@ -170,7 +171,14 @@ func _build() -> void:
 	screen.position = Vector2(SCREEN_INSET, SCREEN_INSET)
 	screen.size = SHELL_SIZE - Vector2(SCREEN_INSET, SCREEN_INSET) * 2.0
 	screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	screen.clip_contents = true
 	shell.add_child(screen)
+
+	_backdrop = PhoneBackdrop.new()
+	_backdrop.name = "Backdrop"
+	_backdrop.size = screen.size
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(_backdrop)
 
 	_build_status_bar(screen)
 	_build_content(screen)
@@ -364,6 +372,7 @@ func _render() -> void:
 		_list.remove_child(child)
 		child.queue_free()
 	_status_time.text = _clock_text()
+	_backdrop.visible = _app == &""
 	if _app == &"":
 		_build_home()
 	else:
@@ -404,10 +413,24 @@ func _focus_first() -> void:
 	if button != null and button.is_visible_in_tree():
 		button.grab_focus()
 
+## A bright rounded app tile: its own colour, a soft glow, and a white edge when
+## it has the focus.
+func _tile_style(colour: Color, active: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = colour.lightened(0.12) if active else colour
+	style.border_color = Color(1.0, 1.0, 1.0, 0.95) if active else Color(1.0, 1.0, 1.0, 0.16)
+	style.set_border_width_all(2 if active else 1)
+	style.set_corner_radius_all(16)
+	style.shadow_color = Color(colour.r, colour.g, colour.b, 0.45 if active else 0.22)
+	style.shadow_size = 7 if active else 4
+	style.shadow_offset = Vector2(0.0, 2.0)
+	return style
+
 func _build_home() -> void:
 	var greet := Label.new()
 	greet.theme_type_variation = &"PhoneTitle"
 	greet.text = _greeting()
+	greet.add_theme_font_size_override("font_size", 15)
 	greet.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list.add_child(greet)
 
@@ -420,6 +443,7 @@ func _build_home() -> void:
 	_list.add_child(grid)
 
 	for app in APPS:
+		var colour: Color = app["color"]
 		var cell := VBoxContainer.new()
 		cell.add_theme_constant_override("separation", 4)
 		grid.add_child(cell)
@@ -432,10 +456,16 @@ func _build_home() -> void:
 		tile.pressed.connect(_open_app.bind(app["id"]))
 		# Focus follows the pointer, the way the pause menu's rows do.
 		tile.mouse_entered.connect(tile.grab_focus)
+		tile.add_theme_stylebox_override("normal", _tile_style(colour, false))
+		tile.add_theme_stylebox_override("hover", _tile_style(colour, true))
+		tile.add_theme_stylebox_override("pressed", _tile_style(colour, true))
+		tile.add_theme_stylebox_override("focus", _tile_style(colour, true))
 		cell.add_child(tile)
 
 		var icon := PhoneIcon.new()
 		icon.kind = app["icon"]
+		icon.main = Color(1.0, 1.0, 1.0, 0.98)
+		icon.detail = colour.darkened(0.1)
 		icon.position = Vector2((TILE_SIZE - ICON_SIZE) * 0.5, (TILE_SIZE - ICON_SIZE) * 0.5)
 		icon.size = Vector2(ICON_SIZE, ICON_SIZE)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -444,6 +474,7 @@ func _build_home() -> void:
 		var label := Label.new()
 		label.theme_type_variation = &"PhoneSmall"
 		label.text = String(app["label"])
+		label.add_theme_color_override("font_color", Color(0.9, 0.88, 0.99))
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cell.add_child(label)
 
@@ -1134,16 +1165,59 @@ func _first_button(node: Node) -> Button:
 	return null
 
 # --- Icons ----------------------------------------------------------------
-## The app icons, drawn rather than shipped as art, so a prototype does not
-## carry five bitmaps that the real design would replace anyway. The colour comes
-## from the theme's Phone accent, and the shapes are only as detailed as a 26 px
-## tile can show.
-class PhoneIcon extends Control:
-	var kind: StringName = &""
+## Soft colour glows behind the home grid. They stay clear of the screen's rounded
+## corners, which the screen clips.
+class PhoneBackdrop extends Control:
+	var _purple: GradientTexture2D = null
+	var _pink: GradientTexture2D = null
+	var _teal: GradientTexture2D = null
+
+	func _ready() -> void:
+		_purple = _glow(Color(0.38, 0.29, 0.95, 0.5))
+		_pink = _glow(Color(0.98, 0.26, 0.56, 0.42))
+		_teal = _glow(Color(0.08, 0.72, 0.78, 0.42))
+
+	func _glow(colour: Color) -> GradientTexture2D:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		gradient.colors = PackedColorArray([
+			Color(colour.r, colour.g, colour.b, colour.a),
+			Color(colour.r, colour.g, colour.b, colour.a * 0.35),
+			Color(colour.r, colour.g, colour.b, 0.0),
+		])
+		var texture := GradientTexture2D.new()
+		texture.gradient = gradient
+		texture.fill = GradientTexture2D.FILL_RADIAL
+		texture.fill_from = Vector2(0.5, 0.5)
+		texture.fill_to = Vector2(1.0, 0.5)
+		texture.width = 128
+		texture.height = 128
+		return texture
 
 	func _draw() -> void:
-		var accent: Color = get_theme_color(&"accent", &"Phone")
-		var ink: Color = get_theme_color(&"ink", &"Phone")
+		var w: float = size.x
+		var h: float = size.y
+		_blob(_purple, Vector2(w * 0.5, 42.0), 96.0)
+		_blob(_pink, Vector2(w - 8.0, h * 0.42), 80.0)
+		_blob(_teal, Vector2(12.0, h * 0.79), 78.0)
+
+	func _blob(texture: GradientTexture2D, centre: Vector2, radius: float) -> void:
+		if texture != null:
+			draw_texture_rect(texture,
+					Rect2(centre - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false)
+
+## The app icons, drawn rather than shipped as art, so a prototype does not
+## carry five bitmaps that the real design would replace anyway. The main colour
+## is white on the coloured tile, and the cut-out details use the tile colour.
+## The shapes are only as detailed as a 26 px tile can show.
+class PhoneIcon extends Control:
+	var kind: StringName = &""
+	var main: Color = Color(1, 1, 1, 0.98)
+	var detail: Color = Color(0.07, 0.085, 0.11, 1)
+
+	func _draw() -> void:
+		var accent: Color = main
+		var ink: Color = detail
 		var box := Vector2(size.x, size.y)
 		match kind:
 			&"bubble":
