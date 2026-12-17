@@ -93,11 +93,15 @@ const THREADS: Array[Dictionary] = [
 ## The internet, such as it is: three sites, a page each. The pages are built from
 ## the run like the texts are — `kind` says which part of it the site is about —
 ## so city hall knows the bill and the desk's hours, the academy knows which
-## phrases are still to learn, and the feed knows his day.
+## phrases are still to learn, and the feed knows his day. Each site has its own
+## colour and tag for its bookmark and page.
 const SITES: Array[Dictionary] = [
-	{"id": &"site:feed", "name": "grindfeed.net", "title": "GRINDFEED", "kind": &"feed"},
-	{"id": &"site:city", "name": "cityhall.gov", "title": "CITY HALL", "kind": &"city"},
-	{"id": &"site:academy", "name": "spam-academy.biz", "title": "SPAM ACADEMY", "kind": &"academy"},
+	{"id": &"site:feed", "name": "grindfeed.net", "title": "GRINDFEED", "kind": &"feed",
+		"color": Color(0.95, 0.52, 0.16), "tag": "LOCAL FEED"},
+	{"id": &"site:city", "name": "cityhall.gov", "title": "CITY HALL", "kind": &"city",
+		"color": Color(0.18, 0.62, 0.92), "tag": "OFFICIAL SITE"},
+	{"id": &"site:academy", "name": "spam-academy.biz", "title": "SPAM ACADEMY", "kind": &"academy",
+		"color": Color(0.86, 0.28, 0.64), "tag": "ONLINE LESSONS"},
 ]
 
 var _open: bool = false
@@ -313,10 +317,16 @@ func _open_app(app: StringName) -> void:
 	UiSound.play(UiSound.SELECT)
 	_render()
 
-func _show_page(title: String, body: String, actions: Array[Dictionary] = []) -> void:
+func _show_page(title: String, body: String, actions: Array[Dictionary] = [],
+		site: Dictionary = {}) -> void:
 	_detail = {"kind": &"page", "title": title, "body": body, "actions": actions}
+	if not site.is_empty():
+		_detail["site"] = site
 	UiSound.play(UiSound.SELECT)
 	_render()
+
+func _show_site(site: Dictionary, body: String, actions: Array[Dictionary] = []) -> void:
+	_show_page(String(site["title"]), body, actions, site)
 
 ## One press from any list. The id names what it opens, so the builders and this
 ## handler cannot drift apart: "app:texts", "thread:mom", "mail:hr", "site:feed",
@@ -343,14 +353,14 @@ func _on_row(id: StringName) -> void:
 		if not site.is_empty():
 			if StringName(site["kind"]) == &"academy":
 				# The academy page can teach: a row for every lesson still open.
-				_show_page(String(site["title"]), _academy_page(), _academy_actions())
+				_show_site(site, _academy_page(), _academy_actions())
 			else:
-				_show_page(String(site["title"]), _site_body(site))
+				_show_site(site, _site_body(site))
 	elif key.begins_with("learn:"):
 		# One lesson taken: the phrase joins the known list and the academy
 		# page is rebuilt with one fewer lesson on it.
 		if PHRASES.learn(StringName(key.trim_prefix("learn:"))):
-			_show_page("SPAM ACADEMY", _academy_page(), _academy_actions())
+			_show_site(_find(SITES, &"site:academy"), _academy_page(), _academy_actions())
 	elif key.begins_with("phrase:"):
 		var phrase := PHRASES.by_id(StringName(key.trim_prefix("phrase:")))
 		if not phrase.is_empty():
@@ -374,14 +384,14 @@ func _render() -> void:
 	_status_time.text = _clock_text()
 	if _app == &"":
 		_build_home()
+	elif _app == &"web":
+		_build_web_page()
 	else:
 		_build_header(_app_title())
 		if _detail.get("kind", &"") == &"page":
 			_add_card(String(_detail["title"]), String(_detail["body"]))
-			# A page can bring its own action rows (the academy's lessons).
-			for action in _detail.get("actions", []):
-				_add_row(String(action["label"]), String(action["sub"]),
-						StringName(action["id"]))
+			# A page can bring its own action rows.
+			_add_actions(_detail.get("actions", []))
 		else:
 			match _app:
 				&"texts":
@@ -392,8 +402,6 @@ func _render() -> void:
 					_build_bank()
 				&"bills":
 					_build_bills()
-				&"web":
-					_build_web()
 				&"phrases":
 					_build_phrases()
 				&"calendar":
@@ -486,20 +494,23 @@ func _build_home() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list.add_child(hint)
 
-func _build_header(title: String) -> void:
-	var accent := _app_colour()
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 6)
-	_list.add_child(header)
-
+## The BACK button every app page starts with.
+func _back_button() -> Button:
 	var back := Button.new()
 	back.name = "Back"
 	back.custom_minimum_size = Vector2(38.0, 22.0)
 	back.text = "BACK"
 	back.add_theme_font_size_override("font_size", 9)
 	back.pressed.connect(_back)
-	STYLE.apply_row(back, accent)
-	header.add_child(back)
+	STYLE.apply_row(back, _app_colour())
+	return back
+
+func _build_header(title: String) -> void:
+	var accent := _app_colour()
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 6)
+	_list.add_child(header)
+	header.add_child(_back_button())
 
 	var label := Label.new()
 	label.theme_type_variation = &"PhoneTitle"
@@ -556,10 +567,220 @@ func _build_bills() -> void:
 	if not _pay_note.is_empty():
 		_add_hint(_pay_note)
 
-func _build_web() -> void:
-	_add_hint("THE IN-GAME INTERNET")
+## The web browser: a browser bar, a start page with bookmarks, and a page for
+## each site in its own colour.
+func _build_web_page() -> void:
+	var site: Dictionary = _detail.get("site", {})
+	if not site.is_empty():
+		var accent: Color = site["color"]
+		_build_browser_bar(String(site["name"]), accent, true)
+		_add_site_banner(site)
+		_add_site_body(site, String(_detail["body"]))
+		_add_actions(_detail.get("actions", []), accent)
+		return
+	_build_browser_bar("about:start", _app_colour(), false)
+	_build_web_start()
+
+func _build_browser_bar(address: String, accent: Color, secure: bool) -> void:
+	var header := HBoxContainer.new()
+	header.name = "BrowserBar"
+	header.add_theme_constant_override("separation", 5)
+	_list.add_child(header)
+	header.add_child(_back_button())
+
+	var field := PanelContainer.new()
+	field.name = "Address"
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	field.add_theme_stylebox_override("panel", STYLE.field_style(accent))
+	header.add_child(field)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	field.add_child(row)
+
+	var dot := Panel.new()
+	dot.custom_minimum_size = Vector2(6.0, 6.0)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dot_style := StyleBoxFlat.new()
+	dot_style.bg_color = THEME.get_color(&"good", &"Phone") if secure else accent.lightened(0.2)
+	dot_style.set_corner_radius_all(3)
+	dot.add_theme_stylebox_override("panel", dot_style)
+	row.add_child(dot)
+
+	var label := Label.new()
+	label.name = "Url"
+	label.theme_type_variation = &"PhoneHint"
+	label.text = address
+	label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.99))
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(label)
+
+func _build_web_start() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "StartPage"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var accent := _app_colour()
+	panel.add_theme_stylebox_override("panel", STYLE.card_style(accent))
+	_list.add_child(panel)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	panel.add_child(row)
+
+	var icon := PhoneIcon.new()
+	icon.kind = &"globe"
+	icon.custom_minimum_size = Vector2(22.0, 22.0)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 0)
+	row.add_child(text)
+
+	var title := Label.new()
+	title.theme_type_variation = &"PhoneTitle"
+	title.text = "WEB"
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", accent.lightened(0.45))
+	text.add_child(title)
+
+	var sub := Label.new()
+	sub.theme_type_variation = &"PhoneHint"
+	sub.text = "THE IN-GAME INTERNET"
+	sub.add_theme_color_override("font_color", accent.lightened(0.25))
+	text.add_child(sub)
+
+	_add_hint("BOOKMARKS")
 	for site in SITES:
-		_add_row(String(site["name"]), String(site["title"]), site["id"])
+		_add_site_row(site)
+
+func _add_site_row(site: Dictionary) -> void:
+	var accent: Color = site["color"]
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(0, 42)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(_on_row.bind(site["id"]))
+	button.mouse_entered.connect(button.grab_focus)
+	STYLE.apply_row(button, accent)
+	_list.add_child(button)
+
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8.0
+	row.offset_top = 4.0
+	row.offset_right = -8.0
+	row.offset_bottom = -4.0
+	row.add_theme_constant_override("separation", 7)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(row)
+	row.add_child(_favicon(site, 24.0))
+
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 0)
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text)
+
+	var domain := Label.new()
+	domain.theme_type_variation = &"PhoneRowTitle"
+	domain.text = String(site["name"])
+	text.add_child(domain)
+
+	var title := Label.new()
+	title.theme_type_variation = &"PhoneRowSub"
+	title.text = String(site["title"])
+	text.add_child(title)
+
+	var arrow := Label.new()
+	arrow.theme_type_variation = &"PhoneRowTitle"
+	arrow.text = ">"
+	arrow.add_theme_font_size_override("font_size", 12)
+	arrow.add_theme_color_override("font_color", accent.lightened(0.35))
+	arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(arrow)
+
+func _add_site_banner(site: Dictionary) -> void:
+	var accent: Color = site["color"]
+	var panel := PanelContainer.new()
+	panel.name = "SiteBanner"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", STYLE.banner_style(accent))
+	_list.add_child(panel)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+	row.add_child(_favicon(site, 28.0))
+
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 0)
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text)
+
+	var title := Label.new()
+	title.theme_type_variation = &"PhoneTitle"
+	title.text = String(site["title"])
+	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_color_override("font_color", accent.lightened(0.55))
+	text.add_child(title)
+
+	var tag := Label.new()
+	tag.theme_type_variation = &"PhoneHint"
+	tag.text = String(site["tag"])
+	tag.add_theme_color_override("font_color", accent.lightened(0.35))
+	text.add_child(tag)
+
+func _add_site_body(site: Dictionary, body: String) -> void:
+	var accent: Color = site["color"]
+	var panel := PanelContainer.new()
+	panel.name = "SiteContent"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", STYLE.card_style(accent))
+	_list.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	panel.add_child(box)
+	for paragraph in body.split("\n\n", false):
+		var line := Label.new()
+		line.theme_type_variation = &"PhoneText"
+		line.text = String(paragraph)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(line)
+
+## A small square with the site's first letter, like a browser favicon.
+func _favicon(site: Dictionary, box_size: float) -> PanelContainer:
+	var colour: Color = site["color"]
+	var box := PanelContainer.new()
+	box.custom_minimum_size = Vector2(box_size, box_size)
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = colour
+	style.set_corner_radius_all(int(box_size * 0.29))
+	box.add_theme_stylebox_override("panel", style)
+
+	var letter := Label.new()
+	letter.theme_type_variation = &"PhoneTitle"
+	letter.text = String(site["title"]).left(1)
+	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	letter.add_theme_font_size_override("font_size", int(box_size * 0.56))
+	letter.add_theme_color_override("font_color", THEME.get_color(&"ink", &"Phone"))
+	box.add_child(letter)
+	return box
 
 func _build_phrases() -> void:
 	_add_hint("LEARNED")
@@ -777,13 +998,19 @@ func _unread_count() -> int:
 # --- The pieces a page is made of -----------------------------------------
 ## One tappable line: a title and a smaller line under it, with the whole row as
 ## the button so the pad and the pointer both work.
-func _add_row(title: String, sub: String, id: StringName) -> void:
+func _add_actions(actions: Array, tint: Color = Color.TRANSPARENT) -> void:
+	for action in actions:
+		_add_row(String(action["label"]), String(action["sub"]),
+				StringName(action["id"]), tint)
+
+func _add_row(title: String, sub: String, id: StringName,
+		tint: Color = Color.TRANSPARENT) -> void:
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(0, 38)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(_on_row.bind(id))
 	button.mouse_entered.connect(button.grab_focus)
-	STYLE.apply_row(button, _row_colour(id))
+	STYLE.apply_row(button, tint if tint.a > 0.0 else _row_colour(id))
 	_list.add_child(button)
 
 	var box := VBoxContainer.new()

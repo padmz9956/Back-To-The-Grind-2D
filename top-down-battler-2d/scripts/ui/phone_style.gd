@@ -32,6 +32,31 @@ static func card_style(colour: Color) -> StyleBoxFlat:
 	style.set_corner_radius_all(12)
 	return style
 
+static func field_style(colour: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.content_margin_left = 7.0
+	style.content_margin_top = 1.0
+	style.content_margin_right = 7.0
+	style.content_margin_bottom = 1.0
+	style.bg_color = ROW_DARK.lerp(colour, 0.14)
+	style.border_color = Color(colour, 0.6)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(11)
+	return style
+
+static func banner_style(colour: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.content_margin_left = 8.0
+	style.content_margin_top = 6.0
+	style.content_margin_right = 8.0
+	style.content_margin_bottom = 6.0
+	style.bg_color = PANEL_DARK.lerp(colour, 0.3)
+	style.border_color = Color(colour, 0.85)
+	style.set_border_width_all(1)
+	style.border_width_left = 4
+	style.set_corner_radius_all(12)
+	return style
+
 static func bubble_style(colour: Color, mine: bool) -> StyleBoxFlat:
 	var style := _box()
 	style.set_corner_radius_all(10)
