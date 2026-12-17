@@ -12,6 +12,7 @@ const PHRASES := preload("res://scripts/social/phrases.gd")
 const SOCIAL := preload("res://scripts/social/social_check.gd")
 const STANDOFF_ITEMS := preload("res://scripts/social/standoff_items.gd")
 const SAMURAI_QUEST := preload("res://scripts/world/samurai_quest.gd")
+const BOSS_ARC := preload("res://scripts/world/boss_arc.gd")
 
 # Every character owns its art: a 21x56 overworld body, a chest-up portrait drawn
 # at its own size, and the battle art plus stats that follow it into a fight.
@@ -80,6 +81,61 @@ const TAKEDA_BOSS_STATS := {
 	"win_flag": "samurai_duel_won",
 }
 
+# --- The company boss ---
+const BOSS_BODY := preload("res://assets/sprites/boss_overworld.png")
+const BOSS_PORTRAIT := preload("res://assets/sprites/boss_portrait.png")
+# The boss is spawned only when his arc calls for him: the stub makes him
+# someone the interact key can find, and his real lines come from BOSS_ARC.
+const BOSS_LOOK := {"body": BOSS_BODY, "portrait": BOSS_PORTRAIT}
+const BOSS_TALK := [
+	{"side": "right", "text": "\"Theodore.\""},
+]
+
+# The boss fight at the end of the company arc: a level 5 boss with his own
+# battle art, in Takeda's battle-view layout, and no way out (no_flee).
+# `win_flag` is written by the battle on a win, and BOSS_ARC.settle() closes the
+# arc when the town loads again.
+const BOSS_STATS := {
+	"name": "The Boss",
+	"level": 5,
+	"max_hp": 150,
+	"current_hp": 150,
+	"attack": 15,
+	"defense": 11,
+	"speed": 10,
+	"moves": ["Punch", "Elbow Strike"],
+	"texture": preload("res://assets/battle/boss_front.png"),
+	"no_flee": true,
+	"win_flag": "boss_fight_won",
+}
+
+# --- The Auditor, the boss arc's mini boss ---
+const AUDITOR_BODY := preload("res://assets/sprites/auditor_overworld.png")
+const AUDITOR_PORTRAIT := preload("res://assets/sprites/auditor_portrait.png")
+# The Auditor waits at the plaza while his step is open: a co-conspirator sent
+# to take the stock-removal form back. His real lines come from BOSS_ARC.
+const AUDITOR_LOOK := {"body": AUDITOR_BODY, "portrait": AUDITOR_PORTRAIT}
+const AUDITOR_TALK := [
+	{"side": "right", "text": "\"The form is company property, Theodore.\""},
+]
+
+# The Auditor's mini boss fight: level 3, 90 HP, Punch and Kick, no way out
+# (no_flee). His win writes `boss_step_auditor` through `win_flag`, which is
+# the arc's third step; that makes the Boss show up at the plaza.
+const AUDITOR_STATS := {
+	"name": "The Auditor",
+	"level": 3,
+	"max_hp": 90,
+	"current_hp": 90,
+	"attack": 12,
+	"defense": 9,
+	"speed": 8,
+	"moves": ["Punch", "Kick"],
+	"texture": preload("res://assets/battle/auditor_front.png"),
+	"no_flee": true,
+	"win_flag": "boss_step_auditor",
+}
+
 const HOODLUM_CONVERSATION := [
 	{"side": "right", "text": "\"Hold it. Past this fountain the streets get ugly.\""},
 	{"side": "left", "text": "\"Ugly is my specialty.\""},
@@ -116,6 +172,16 @@ var _talking: CharacterBody2D = null
 var _takeda: CharacterBody2D = null
 var _quest_state: int = -1
 
+# The company boss, once his arc has him waiting at the plaza or the fight is
+# over. Null while he is not in the town.
+var _boss: CharacterBody2D = null
+# The Auditor, while his mini boss step is open. Null once he is beaten.
+var _auditor: CharacterBody2D = null
+# Quest badges on the house door and the road to the city, shown while their
+# place is the open boss-arc objective.
+var _house_marker: Node2D = null
+var _road_marker: Node2D = null
+
 # The frame the hero may act on again after a menu closes. The press that picks
 # LEAVE or FIGHT is still held on the next frame, and without this it would also
 # be read as an interact press on the enemy standing in front of him.
@@ -151,6 +217,14 @@ const HOODLUM_SPAWN_MAP := Vector2(708, 484)
 const BRAWLER_SPAWN_MAP := Vector2(640, 660)
 # Takeda stands on the grass beside the plaza bench, right of the fountain.
 const TAKEDA_SPAWN_MAP := Vector2(660, 420)
+# The boss waits at the plaza by the fountain, on the open paving left of it.
+const BOSS_SPAWN_MAP := Vector2(536, 440)
+# The Auditor waits on the plaza paving east of the fountain, near Takeda's bench
+# and clear of the boss's spot; tools/probe_boss_arc.gd checks it is reachable.
+const AUDITOR_SPAWN_MAP := Vector2(654, 470)
+# The badge by the road out of town floats on the grass just above the exit,
+# clear of the hero's head and on screen before the last step carries him there.
+const CITY_ROAD_MARKER_MAP := Vector2(1172, 722)
 
 # --- Night lights -----------------------------------------------------------
 # Lamp posts and lit windows the village art already draws, in the painting's own
@@ -186,6 +260,22 @@ func _ready():
 	# A duel won in the battle scene completes the mission the moment the town
 	# loads again: the battle only wrote the flag, this hands the blade over.
 	SAMURAI_QUEST.settle()
+	# A won boss fight closes the company arc the same way. The boss is only in
+	# the town once his lead-up mission is done, and stays for the follow-up
+	# talk after the win.
+	BOSS_ARC.settle()
+	var boss_state: int = BOSS_ARC.state()
+	# The Auditor waits at the plaza while his step is the open one. Beating
+	# him writes the step flag, the arc moves to READY, and the Boss shows up.
+	if boss_state == BOSS_ARC.State.MISSION and BOSS_ARC.current_step() == BOSS_ARC.STEP_AUDITOR:
+		_auditor = spawn_npc(_map_to_world(AUDITOR_SPAWN_MAP), BOSS_ARC.AUDITOR_NAME,
+				AUDITOR_TALK, AUDITOR_LOOK)
+	if boss_state == BOSS_ARC.State.READY or boss_state == BOSS_ARC.State.DONE:
+		_boss = spawn_npc(_map_to_world(BOSS_SPAWN_MAP), BOSS_ARC.NPC_NAME, BOSS_TALK, BOSS_LOOK)
+	_house_marker = add_mission_marker(
+			_map_rect_to_world(THEODORE_DOORSTEP).get_center() + Vector2(0.0, -66.0))
+	_road_marker = add_mission_marker(_map_to_world(CITY_ROAD_MARKER_MAP))
+	_sync_mission_marks()
 
 func _place_night_lights() -> void:
 	for point in STREET_LAMPS:
@@ -211,6 +301,7 @@ func spawn_npc(pos, name, conversation, look):
 	return npc
 
 func _process(_delta):
+	_sync_mission_marks()
 	# Conversation owns the input while it is open
 	if dialogue_box.is_displaying:
 		return
@@ -246,6 +337,21 @@ func _process(_delta):
 	if CITY_ROAD_EXIT.has_point(player.global_position):
 		_go_to_city(_map_to_world(CITY_ENTRY_MAP))
 
+## Put a quest badge over each place or person the open missions point at: the
+## house computer, the office shredder, the Auditor or the Boss, and Takeda's
+## side mission. The road out of town is marked while the office is the target,
+## and the house door while the computer is.
+func _sync_mission_marks() -> void:
+	var boss_target: StringName = BOSS_ARC.objective_target()
+	if _auditor != null:
+		_auditor.set_mission_mark(boss_target == BOSS_ARC.TARGET_AUDITOR)
+	if _boss != null:
+		_boss.set_mission_mark(boss_target == BOSS_ARC.TARGET_BOSS)
+	if _takeda != null:
+		_takeda.set_mission_mark(SAMURAI_QUEST.objective_target() == SAMURAI_QUEST.TARGET_NPC)
+	_house_marker.set_active(boss_target == BOSS_ARC.TARGET_COMPUTER)
+	_road_marker.set_active(boss_target == BOSS_ARC.TARGET_SHREDDER)
+
 func handle_interaction():
 	var player_pos = player.global_position
 	var facing = player.get_facing_direction()
@@ -262,6 +368,15 @@ func _participant(name, texture) -> Dictionary:
 	return {"name": name, "texture": texture, "crop": texture.get_height(), "scale": 1.0}
 
 func start_conversation(npc):
+	# The Auditor: his talk queues the mini boss fight while his step is open.
+	if npc == _auditor:
+		_talk_auditor(npc)
+		return
+	# The company boss: a READY talk queues the boss fight after its intro
+	# lines; a DONE arc shows the follow-up scene only.
+	if npc == _boss:
+		_talk_boss(npc)
+		return
 	# Takeda's side mission: his lines follow where the mission stands, and the
 	# ask or the hand-in happens when the last line has been read.
 	if npc == _takeda:
@@ -295,6 +410,35 @@ func start_conversation(npc):
 		_menu = &"standoff"
 		conversation["choices"] = _enemy_options(can_fight)
 	dialogue_box.start_conversation(conversation)
+
+## The boss's talk. While the arc is READY the fight is queued before the box
+## opens, so the intro lines play and the battle follows when they finish. Once
+## the arc is DONE nothing is ever queued again: the boss cannot be fought a
+## second time, even after the street's one-day beaten mark runs out.
+func _talk_boss(npc) -> void:
+	var arc_state: int = BOSS_ARC.state()
+	if arc_state == BOSS_ARC.State.DONE:
+		dialogue_box.start_conversation({"participants": _participants(npc), "lines": BOSS_ARC.followup_lines()})
+		return
+	if arc_state == BOSS_ARC.State.READY and Game.can_fight_enemy(npc.opponent_name()):
+		queued_battle = BOSS_STATS
+		dialogue_box.start_conversation({"participants": _participants(npc), "lines": BOSS_ARC.intro_lines()})
+		return
+	dialogue_box.start_conversation({"participants": _participants(npc), "lines": [
+		{"side": "right", "text": "\"Not today, Theodore. I have a meeting.\""},
+	]})
+
+## The Auditor's talk. While his step is open the mini boss fight is queued
+## before the box opens, so his lines play and the battle follows when they
+## finish. The win flag is written by the battle itself (`boss_step_auditor`).
+func _talk_auditor(npc) -> void:
+	if BOSS_ARC.auditor_open() and Game.can_fight_enemy(npc.opponent_name()):
+		queued_battle = AUDITOR_STATS
+		dialogue_box.start_conversation({"participants": _participants(npc), "lines": BOSS_ARC.auditor_lines()})
+		return
+	dialogue_box.start_conversation({"participants": _participants(npc), "lines": [
+		{"side": "right", "text": "\"The audit is closed, Theodore.\""},
+	]})
 
 func _participants(npc) -> Dictionary:
 	# The face in the box follows the suit he wears, like the sprite in the world.

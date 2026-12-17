@@ -146,13 +146,15 @@ and a point changes a live number:
 
 A street win pays $5 to $18 in whole dollars. One fight in four leaves an item as
 well. Takeda's duel, the mission boss, pays $30 to $50 and drops no item. The
-table is `scripts/battle/enemy_loot.gd`, keyed by the enemy's name.
+Auditor's mini boss fight pays $25 to $40 and drops no item, and The Boss pays
+$60 to $90 with no item. The table is `scripts/battle/enemy_loot.gd`, keyed by
+the enemy's name.
 
 ## Places
 
 - **The town** (`overworld.tscn`) and **the city street** (`city1.tscn`), where
   people stand and fights start.
-- **The office**, where the stamp desk and the computer are.
+- **The office**, where the stamp desk, the shredder and the computer are.
 - **The mart**, for food, drink, outfits, weapons and standoff items.
 - **The casino**, for the slot machines.
 - **Theodore's house**, for the bed and the desk computer.
@@ -203,6 +205,60 @@ dialogue box's answer grid:
 - The town body and talk portrait come from `tools/SamuraiNPC.png` through
   `tools/samurai_sprite.py`; the battle view through `tools/samurai_battle.py`.
 
+### The company boss arc (office thefts)
+
+After the player's first Friday payday (Friday 17:00 on the run's first work
+week), a letter from **THE BOSS** joins the phone's MAIL and the computer's
+MAIL: `A word about your future`. The letter says office supplies and the
+petty-cash box are gone from the supply room, puts Desk 4 on the list, and
+orders two tasks to prove Theodore is not a thief. Opening it starts the arc.
+
+- **The three ordered steps:**
+  1. **REPLY ALL** (`boss_step_replyall`) on the desk computer: the company
+theft thread in the computer's MAIL app. Right replies clear each mail; wrong
+replies add HR or SECURITY to CC and cost 10 clock minutes. One mail mentions
+the gap in the supply-room log. The rules are `scripts/world/reply_all_job.gd`.
+  2. **THE SHREDDER** (`boss_step_shredder`) at the office copy corner (the
+station near `SHREDDER_MAP` in `scripts/office.gd`): sort the pending forms,
+SHRED routine pages and KEEP the ones that matter. A wrong tray costs 10 clock
+minutes. The last form is the reveal: STOCK REMOVAL, authorized by THE AUDITOR
+and approved by THE BOSS, with `Responsible party: Desk 4 — Theodore.` The
+rules are `scripts/world/shredder_job.gd`; the screen is
+`scripts/ui/shredder_screen.gd`.
+  3. **THE AUDITOR** (`boss_step_auditor`): once the forms are sorted, the
+Auditor waits at the plaza. His talk admits the two-man theft and the frame-up;
+the fight queues behind it. He is a level 3 mini boss with 90 HP, attack 12,
+defense 9, speed 8, Punch and Kick, `no_flee`. His win writes the step flag
+through `win_flag`, and the Boss then waits at the plaza.
+- **The boss fight:** `BOSS_STATS` in `scripts/overworld_controller.gd` (level
+  5, 150 HP, `no_flee`) uses `assets/battle/boss_front.png` in Takeda's 195 px
+  battle-view layout. His intro is the form showdown. A win writes
+  `boss_fight_won` through `win_flag`; `settle()` closes the arc when the town
+  loads and pays the reward once:
+  - 150 XP through `Game.gain_exp`;
+  - the **PER MY LAST EMAIL** phrase (`scripts/social/phrases.gd`), a standoff
+  phrase learned with `PHRASES.learn()`;
+  - the **Signed Stock Form** item (`resources/items/stock_removal_form.tres`),
+  a key item that adds +2 attack through `Inventory.carried_attack_bonus()` and
+  `Stats.attack()` for as long as it stays in the bag.
+  Talking to the Boss after that shows the follow-up scene: the missing stock is
+a clerical error, the Boss and the Auditor are fired, new faces are yet to be
+seen, and Theodore's name is clear. A beaten boss is never fought again.
+- **The stamp desk stays normal work:** a paid shift never completes a step.
+- The rules and lines are `scripts/world/boss_arc.gd`. The states are `NEW`,
+  `MAIL`, `MISSION`, `READY` and `DONE`, read from `Game.flags`
+  (`boss_email_opened`, `boss_step_replyall`, `boss_step_shredder`,
+  `boss_step_auditor`, `boss_fight_won`, `boss_arc_done`, `boss_outcome`), so
+  no new save block is needed.
+- **Voice:** at most two Tier 3 words per scene. Takeda stays a random side
+  mission with no link to the arc.
+- **Loot:** `The Boss` pays $60 to $90 and `The Auditor` pays $25 to $40; both
+drop no item (`scripts/battle/enemy_loot.gd`).
+- The Boss art comes from `tools/BossNPC.jpg` through `tools/boss_sprite.py`
+  (town body and talk portrait) and `tools/boss_battle.py` (battle view). The
+  Auditor is drawn from flat shapes by `tools/auditor_sprite.py` (town body and
+  portrait) and `tools/auditor_battle.py` (battle view).
+
 ## Sound
 
 The title screen plays `assets/audio/MainMenuMusic.wav` on its own menu player.
@@ -211,6 +267,11 @@ scene except the title screen, across area changes and while a menu pauses the
 game, and stops when the title comes back. Both follow the options screen's
 MASTER VOLUME slider. `Music` plays 6 dB under the full level (`MUSIC_DB` in
 `scripts/autoload/music.gd`).
+
+The office plays a quiet ambience bed, `assets/audio/office_ambience.wav`,
+built by `tools/make_office_ambience.py`. It loops under the gameplay music and
+follows the Master volume slider. The boss loop and the office music loop are
+on hold until the boss fight is playable.
 
 Each area can play its own track. The table is `AREA_TRACKS` in
 `scripts/autoload/music.gd`: one row per scene for the town, the city street,
@@ -227,9 +288,14 @@ Press **C** for the phone. Every app reads live game state: the bank shows the
 wallet, the bills app pays what is owed, the calendar reads the clock, the map
 draws the town. The computer on the desk has mail and the same bill screen.
 
-The Spam Academy site under WEB can teach **BEG FOR IT** as a free lesson. The
+The mail list starts with three letters. After the first Friday payday, the
+boss's letter joins it in both apps and opening it starts the boss arc. While
+REPLY ALL is the open task, the computer's MAIL app shows a `COMPANY THREAD .
+REPLY ALL` row above the letters; it opens the theft thread minigame. The Spam
+Academy site under WEB can teach **BEG FOR IT** as a free lesson. The
 phone's PHRASES app lists what Theodore knows and what is still locked, and a
-learned lesson moves from the locked list to the learned list.
+learned lesson moves from the locked list to the learned list. The boss arc's
+reward phrase, **PER MY LAST EMAIL**, is learned when the arc closes.
 
 ## Saving
 
@@ -346,8 +412,8 @@ cp ../.tmp/pg.bak project.godot && rm -f tools_probe.gd tools_probe.gd.uid
 
 `PROBE ===== RESULT: 0 failed checks =====` is a pass. `probe_moves`,
 `probe_battle_payout`, `probe_bill_company`, `probe_needs`, `probe_social`,
-`probe_samurai`, `probe_music` and `playtest` cover the systems this document
-describes.
+`probe_samurai`, `probe_boss_arc`, `probe_music` and `playtest` cover the
+systems this document describes.
 
 ## Technical notes
 

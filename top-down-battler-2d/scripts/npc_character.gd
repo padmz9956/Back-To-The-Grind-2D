@@ -13,10 +13,14 @@ extends CharacterBody2D
 # A beaten enemy is dimmed in the world, so the player can see before talking
 # that no fight will start.
 const BEATEN_TINT := Color(0.55, 0.55, 0.55)
+## The quest badge floats this far above the feet, clear of the tallest head.
+const MISSION_MARK_OFFSET := Vector2(0.0, -86.0)
+const MISSION_MARKER := preload("res://scripts/world/mission_marker.gd")
 
 @onready var _sprite: Sprite2D = $Sprite
 
 var interaction_range: float = 48.0
+var _mission_marker: Node2D = null
 
 func _ready() -> void:
 	_sprite.texture = sprite
@@ -42,6 +46,17 @@ func opponent_name() -> String:
 ## so the mark is already in the flags when he appears.
 func _refresh_beaten_look() -> void:
 	_sprite.modulate = Color.WHITE if Game.can_fight_enemy(opponent_name()) else BEATEN_TINT
+
+## Show or hide the quest badge over this NPC. The marker is made on first use,
+## so an NPC with no mission carries no extra node.
+func set_mission_mark(active: bool) -> void:
+	if active and _mission_marker == null:
+		_mission_marker = MISSION_MARKER.new()
+		_mission_marker.name = "MissionMarker"
+		_mission_marker.position = MISSION_MARK_OFFSET
+		add_child(_mission_marker)
+	if _mission_marker != null:
+		_mission_marker.set_active(active)
 
 func on_interact(player_position, _player_facing) -> bool:
 	var distance = global_position.distance_to(player_position)

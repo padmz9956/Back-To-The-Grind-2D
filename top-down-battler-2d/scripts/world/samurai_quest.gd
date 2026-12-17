@@ -151,6 +151,21 @@ const DUEL_DONE_LINES: Array = [
 	{"side": "right", "text": "\"Go in honor, Theodore.\""},
 ]
 
+## Where Takeda's side mission points, for the world mission badges: the NPC
+## when he has the mission to give or the blade to take back, the blade pickup
+## while it is still out in the city, and nowhere once the mission is done.
+const TARGET_NONE: StringName = &""
+const TARGET_NPC: StringName = &"takeda"
+const TARGET_BLADE: StringName = &"blade"
+
+static func objective_target() -> StringName:
+	match state():
+		State.NEW, State.BLADE:
+			return TARGET_NPC
+		State.ASKED:
+			return TARGET_BLADE
+	return TARGET_NONE
+
 ## Where the mission stands right now: done first, then the blade in the bag,
 ## then whether he has asked. A copy is never stored, so a save, a dropped item
 ## or a fresh run all read the truth. A won duel counts as done even before

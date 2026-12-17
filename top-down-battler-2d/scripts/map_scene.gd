@@ -11,6 +11,7 @@ extends Node2D
 const MAP_COLLISION := preload("res://scripts/map_collision.gd")
 const LIGHT_SCRIPT := preload("res://scripts/world/light_source.gd")
 const LEVEL_TITLE := preload("res://scripts/ui/level_title.gd")
+const MISSION_MARKER := preload("res://scripts/world/mission_marker.gd")
 
 ## How wide a street lamp's pool of light is in world pixels, and the two hours
 ## the maps say their lights go out at: street lamps at dawn, the ones that
@@ -91,6 +92,15 @@ func add_light(map_pos: Vector2, radius: float, off_hour: int) -> PointLight2D:
 	light.off_hour = off_hour
 	add_child(light)
 	return light
+
+## Float a mission badge in the world at `world_pos`. The badge owns its look
+## and its menu hiding; the area only turns it on while its objective is open.
+func add_mission_marker(world_pos: Vector2) -> Node2D:
+	var marker = MISSION_MARKER.new()
+	marker.name = "MissionMarker"
+	marker.position = world_pos
+	add_child(marker)
+	return marker
 
 ## Lock the camera to the whole map and stand the player where the last area
 ## handed them over, falling back to `default_spawn` (world pixels) when this

@@ -42,6 +42,7 @@ const MAP_SCREEN := preload("res://scripts/ui/phone_map.gd")
 ## The letters and the numbers the run's words are built from, shared with the
 ## computer's mail so the two screens cannot drift apart.
 const RUN := preload("res://scripts/ui/run_copy.gd")
+const BOSS_ARC := preload("res://scripts/world/boss_arc.gd")
 
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
 ## The time-block reason the menu uses; the clock HUD and money HUD read it.
@@ -322,8 +323,11 @@ func _on_row(id: StringName) -> void:
 			UiSound.play(UiSound.SELECT)
 			_render()
 	elif key.begins_with("mail:"):
-		var mail := _find(RUN.LETTERS, id)
+		var mail := _find(RUN.letters(), id)
 		if not mail.is_empty():
+			# Opening the boss's letter starts the company boss arc.
+			if StringName(mail["kind"]) == &"boss":
+				BOSS_ARC.open_email()
 			_mark_read(id)
 			_show_page(String(mail["from"]),
 					String(mail["subject"]) + "\n\n" + RUN.body(mail))
@@ -483,7 +487,7 @@ func _build_texts() -> void:
 		_add_row(String(thread["who"]), _thread_last(thread), thread["id"])
 
 func _build_mail() -> void:
-	for mail in RUN.LETTERS:
+	for mail in RUN.letters():
 		_add_row(String(mail["from"]), String(mail["subject"]), mail["id"])
 
 ## The bank: the balance and the last three entries, nothing to press. The bill
@@ -735,7 +739,7 @@ func _unread_count() -> int:
 	for thread in THREADS:
 		if not _read.has(String(thread["id"])):
 			count += 1
-	for mail in RUN.LETTERS:
+	for mail in RUN.letters():
 		if not _read.has(String(mail["id"])):
 			count += 1
 	return count

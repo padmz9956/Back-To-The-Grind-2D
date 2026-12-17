@@ -35,6 +35,8 @@ const TIME_BLOCK := preload("res://scripts/ui/time_block.gd")
 ## The letters and the run's numbers, shared with the phone, and the phrase
 ## table: the two screens read the same tables, so they cannot drift apart.
 const RUN := preload("res://scripts/ui/run_copy.gd")
+const BOSS_ARC := preload("res://scripts/world/boss_arc.gd")
+const REPLY_ALL := preload("res://scripts/world/reply_all_job.gd")
 const PHRASES := preload("res://scripts/social/phrases.gd")
 
 ## The clock stops for this reason while the screen is up. Its own, not the
@@ -93,6 +95,10 @@ var _close_button: Button = null
 var _opened_icon: Button = null
 ## The line the bills window writes after a payment attempt.
 var _bill_note: Label = null
+## REPLY ALL's thread, kept while the screen lives so a re-open keeps progress,
+## and the last answer's line (cleared, or wrong tone and the bill for it).
+var _thread = null
+var _thread_feedback: String = ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -352,21 +358,24 @@ func _open_mail(icon: Button = null) -> void:
 
 func _show_mail_list() -> void:
 	_clear_body()
-	for letter in RUN.LETTERS:
-		var row := Button.new()
-		row.name = "Letter"
-		row.theme_type_variation = &"KeyButton"
-		row.custom_minimum_size = Vector2(0, 32)
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_theme_font_size_override("font_size", 10)
-		row.text = "%s  .  %s" % [String(letter["from"]), String(letter["subject"])]
+	_app_body.add_theme_constant_override("separation", 7)
+	# While the boss's first task is open, the company theft thread sits at the
+	# top of the list: opening it starts REPLY ALL.
+	if BOSS_ARC.current_step() == BOSS_ARC.STEP_REPLY_ALL:
+		var thread_row := _key_button("ThreadRow", "COMPANY THREAD  .  REPLY ALL", 32, 10)
+		thread_row.pressed.connect(_open_reply_all.bind(thread_row))
+		_app_body.add_child(thread_row)
+	for letter in RUN.letters():
+		var row := _key_button("Letter", "%s  .  %s" % [String(letter["from"]), String(letter["subject"])], 32, 10)
 		row.pressed.connect(_show_letter.bind(letter))
-		row.mouse_entered.connect(row.grab_focus)
 		_app_body.add_child(row)
 	(_app_body.get_child(0) as Button).grab_focus.call_deferred()
 
 func _show_letter(letter: Dictionary) -> void:
 	_clear_body()
+	# Opening the boss's letter starts the company boss arc, same as the phone.
+	if StringName(letter["kind"]) == &"boss":
+		BOSS_ARC.open_email()
 	var back := Button.new()
 	back.name = "Back"
 	back.theme_type_variation = &"KeyButton"
@@ -380,6 +389,71 @@ func _show_letter(letter: Dictionary) -> void:
 	_add_body_label(String(letter["subject"]), &"PhoneTitle", 13)
 	_add_body_label(RUN.body(letter), &"PhoneText", 10)
 	UiSound.play(UiSound.SELECT)
+
+## REPLY ALL: the company theft thread. One mail at a time; each answer is one
+## of three replies. A right reply clears the mail, a wrong one puts HR or
+## SECURITY on CC and adds time to the clock. The rules live in
+## scripts/world/reply_all_job.gd so the probe can play the thread with no
+## window open; this window shows what they decide.
+func _open_reply_all(icon: Button = null) -> void:
+	_show_window("REPLY ALL", icon)
+	_app_body.add_theme_constant_override("separation", 4)
+	if _thread == null:
+		_thread = REPLY_ALL.new()
+	_render_thread()
+
+func _render_thread() -> void:
+	_clear_body()
+	_add_body_label("COMPANY THEFT THREAD . %d/%d CLEARED" % [_thread.cleared_count(), _thread.total()],
+		&"AccentLabel", 10)
+	_add_body_label(_thread.cc_text(), &"PhoneText", 10)
+	var first_option: Button = null
+	if _thread.cleared_all():
+		if BOSS_ARC.current_step() == BOSS_ARC.STEP_REPLY_ALL:
+			BOSS_ARC.note_reply_all()
+		_add_body_label("THREAD CLEARED", &"PhoneTitle", 14)
+		_add_body_label("The thread is quiet. Report to the office and sort the pending forms.", &"PhoneText", 10)
+	else:
+		var mail: Dictionary = _thread.pending()[0]
+		_add_body_label("FROM: %s" % String(mail["from"]), &"AccentLabel", 10)
+		_add_body_label(String(mail["subject"]), &"PhoneTitle", 12)
+		_add_body_label(String(mail["body"]), &"PhoneText", 10)
+		if _thread_feedback != "":
+			_add_body_label(_thread_feedback, &"AccentLabel", 9)
+		var options: Array = mail["options"]
+		for index in options.size():
+			var option: Dictionary = options[index]
+			var button := _key_button("Option%d" % index, String(option["text"]), 24, 9, true)
+			button.pressed.connect(_thread_reply.bind(StringName(mail["id"]), index))
+			_app_body.add_child(button)
+			if first_option == null:
+				first_option = button
+	var back := _key_button("ThreadBack", "BACK", 24, 9)
+	back.pressed.connect(_show_mail_list)
+	_app_body.add_child(back)
+	if first_option != null:
+		first_option.grab_focus.call_deferred()
+	else:
+		back.grab_focus.call_deferred()
+
+## One answer in the thread. The job decides; a wrong answer moves the clock
+## by the minutes it costs and puts the desk on CC.
+func _thread_reply(mail_id: StringName, option_index: int) -> void:
+	if _thread == null:
+		return
+	var result: Dictionary = _thread.reply(mail_id, option_index)
+	if not bool(result["ok"]):
+		return
+	if bool(result["cleared"]):
+		_thread_feedback = "CLEARED . NEXT MAIL" if not _thread.cleared_all() else ""
+		UiSound.play(UiSound.SELECT)
+	else:
+		var minutes: int = int(result["minutes"])
+		if minutes > 0:
+			GameClock.advance_minutes(minutes)
+		_thread_feedback = "WRONG TONE . %s ADDED TO CC . +%d MIN" % [String(result["cc"]), minutes]
+		UiSound.play(UiSound.CANCEL)
+	_render_thread()
 
 ## The rent: what is owed and when it is due, over one button that pays it. The
 ## numbers are Bills' own, so this window and the bill chip on the street agree.
@@ -431,6 +505,7 @@ func _show_window(title: String, icon: Button) -> void:
 	_window_title.text = title
 	_status.text = title
 	_clear_body()
+	_app_body.add_theme_constant_override("separation", 7)
 	_app_window.visible = true
 	UiSound.play(UiSound.SELECT)
 
@@ -448,6 +523,19 @@ func _add_body_label(text: String, variation: StringName, font_size: int) -> Lab
 	label.text = text
 	_app_body.add_child(label)
 	return label
+
+## One key button in an app's body: a mail row, a reply option or a BACK button.
+func _key_button(button_name: String, text: String, height: float, font_size: int, align_left: bool = false) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.theme_type_variation = &"KeyButton"
+	button.custom_minimum_size = Vector2(0, height)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", font_size)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT if align_left else HORIZONTAL_ALIGNMENT_CENTER
+	button.text = text
+	button.mouse_entered.connect(button.grab_focus)
+	return button
 
 func _close_app() -> void:
 	if _app_window == null or not _app_window.visible:

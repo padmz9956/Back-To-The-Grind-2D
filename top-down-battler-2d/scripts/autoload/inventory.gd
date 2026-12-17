@@ -783,6 +783,19 @@ func weapon_attack_bonus() -> int:
 		return 0
 	return int(item.custom_data.get(ATTACK_BONUS_KEY, 0))
 
+## ONGOING EFFECT WHILE CARRIED: an item can carry `inventory_attack_bonus` in
+## its custom_data (the signed stock form does). Every such entry in the bag
+## adds its points to Stats.attack(), and the bonus goes away the moment the
+## item leaves the bag, so the effect lasts exactly as long as it is carried.
+const ONGOING_ATTACK_KEY: String = "inventory_attack_bonus"
+
+func carried_attack_bonus() -> int:
+	var total: int = 0
+	for entry in _entries:
+		if entry != null and entry.item != null:
+			total += int(entry.item.custom_data.get(ONGOING_ATTACK_KEY, 0))
+	return total
+
 ## What the status page says under HELD: the weapon and the attack it adds.
 func held_weapon_text() -> String:
 	var item := _weapon_data(held_weapon)

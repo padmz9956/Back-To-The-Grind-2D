@@ -2,6 +2,9 @@
 # overworld_controller.gd).
 extends "res://scripts/map_scene.gd"
 
+const BOSS_ARC := preload("res://scripts/world/boss_arc.gd")
+const SAMURAI_QUEST := preload("res://scripts/world/samurai_quest.gd")
+
 # Arrive on the road that comes in from the town's south-east corner. Only used
 # when this scene is opened on its own: normal arrivals take the town's point.
 const ENTRY_MAP := Vector2(24, 340)
@@ -80,11 +83,26 @@ const ORNAMENT_RADIUS: float = 70.0
 const STOPLIGHT_RADIUS: float = 55.0
 const STOPLIGHT_COLOR := Color(1.0, 0.45, 0.32)
 
+var _office_marker: Node2D = null
+var _blade_marker: Node2D = null
+
 func _ready():
 	Game.set_location("city1")
 	show_area_name("The City")
 	_enter_map(_map_to_world(ENTRY_MAP))
 	_place_night_lights()
+	var office_door: Rect2 = DOORS.find_key("res://scenes/office.tscn")
+	_office_marker = add_mission_marker(
+			_map_rect_to_world(office_door).get_center() + Vector2(0.0, -64.0))
+	var pickup := $FamilyBlade as Node2D
+	_blade_marker = add_mission_marker(pickup.position + Vector2(0.0, -34.0))
+	_sync_mission_marks()
+
+## The office door carries the badge while THE SHREDDER is open; the blade
+## pickup carries it while Takeda is waiting for it to be found.
+func _sync_mission_marks() -> void:
+	_office_marker.set_active(BOSS_ARC.objective_target() == BOSS_ARC.TARGET_SHREDDER)
+	_blade_marker.set_active(SAMURAI_QUEST.objective_target() == SAMURAI_QUEST.TARGET_BLADE)
 
 func _place_night_lights() -> void:
 	for point in STREET_LAMPS:
@@ -110,6 +128,7 @@ const DOORS := {
 }
 
 func _process(_delta):
+	_sync_mission_marks()
 	player.handle_input()
 
 	for door in DOORS:
