@@ -320,9 +320,7 @@ func _open_app(app: StringName) -> void:
 
 func _show_page(title: String, body: String, actions: Array[Dictionary] = [],
 		site: Dictionary = {}) -> void:
-	_detail = {"kind": &"page", "title": title, "body": body, "actions": actions}
-	if not site.is_empty():
-		_detail["site"] = site
+	_detail = {"kind": &"page", "title": title, "body": body, "actions": actions, "site": site}
 	UiSound.play(UiSound.SELECT)
 	_render()
 
@@ -625,14 +623,8 @@ func _build_browser_bar(address: String, accent: Color, secure: bool) -> void:
 	row.add_child(label)
 
 func _build_web_start() -> void:
-	var panel := PanelContainer.new()
-	panel.name = "StartPage"
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var accent := _app_colour()
-	panel.add_theme_stylebox_override("panel", STYLE.card_style(accent))
-	_list.add_child(panel)
-
+	var panel := _add_panel(STYLE.card_style(accent), &"StartPage")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
@@ -713,13 +705,7 @@ func _add_site_row(site: Dictionary) -> void:
 
 func _add_site_banner(site: Dictionary) -> void:
 	var accent: Color = site["color"]
-	var panel := PanelContainer.new()
-	panel.name = "SiteBanner"
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", STYLE.banner_style(accent))
-	_list.add_child(panel)
-
+	var panel := _add_panel(STYLE.banner_style(accent), &"SiteBanner")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -747,22 +733,12 @@ func _add_site_banner(site: Dictionary) -> void:
 
 func _add_site_body(site: Dictionary, body: String) -> void:
 	var accent: Color = site["color"]
-	var panel := PanelContainer.new()
-	panel.name = "SiteContent"
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", STYLE.card_style(accent))
-	_list.add_child(panel)
-
+	var panel := _add_panel(STYLE.card_style(accent), &"SiteContent")
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
 	panel.add_child(box)
 	for paragraph in body.split("\n\n", false):
-		var line := Label.new()
-		line.theme_type_variation = &"PhoneText"
-		line.text = String(paragraph)
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(line)
+		_add_card_line(box, String(paragraph))
 
 ## A small square with the site's first letter, like a browser favicon.
 func _favicon(site: Dictionary, box_size: float) -> PanelContainer:
@@ -1038,15 +1014,21 @@ func _add_row(title: String, sub: String, id: StringName,
 	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(line)
 
-func _add_card(heading: String, value: String,
-		tint: Color = Color.TRANSPARENT) -> VBoxContainer:
+## A rounded panel with an accent style, added to the page.
+func _add_panel(style: StyleBoxFlat, panel_name: StringName = &"") -> PanelContainer:
 	var panel := PanelContainer.new()
+	if panel_name != &"":
+		panel.name = panel_name
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var accent: Color = tint if tint.a > 0.0 else _app_colour()
-	panel.add_theme_stylebox_override("panel", STYLE.card_style(accent))
+	panel.add_theme_stylebox_override("panel", style)
 	_list.add_child(panel)
+	return panel
 
+func _add_card(heading: String, value: String,
+		tint: Color = Color.TRANSPARENT) -> VBoxContainer:
+	var accent: Color = tint if tint.a > 0.0 else _app_colour()
+	var panel := _add_panel(STYLE.card_style(accent))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 1)
 	panel.add_child(box)
