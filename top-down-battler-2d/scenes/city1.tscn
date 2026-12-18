@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/city1_controller.gd" id="1_city"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/map_collision.gd" id="4_collision"]
 [ext_resource type="Texture2D" path="res://assets/maps/city1MAGENTA.png" id="5_mask"]
 [ext_resource type="PackedScene" path="res://scenes/world_pickup.tscn" id="6_pickup"]
+[ext_resource type="PackedScene" path="res://scenes/dialogue_box.tscn" id="7_dialog"]
 
 [node name="City1" type="Node2D"]
 script = ExtResource("1_city")
@@ -34,4 +35,6 @@ position = Vector2(60, 850)
 position = Vector2(1425, 1500)
 item_id = &"family_blade"
 pickup_id = &"family_blade"
+
+[node name="DialogueBox" parent="." instance=ExtResource("7_dialog")]
 

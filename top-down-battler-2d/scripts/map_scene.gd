@@ -12,6 +12,7 @@ const MAP_COLLISION := preload("res://scripts/map_collision.gd")
 const LIGHT_SCRIPT := preload("res://scripts/world/light_source.gd")
 const LEVEL_TITLE := preload("res://scripts/ui/level_title.gd")
 const MISSION_MARKER := preload("res://scripts/world/mission_marker.gd")
+const NPC_SCENE := preload("res://scenes/npc.tscn")
 
 ## How wide a street lamp's pool of light is in world pixels, and the two hours
 ## the maps say their lights go out at: street lamps at dawn, the ones that
@@ -24,6 +25,9 @@ const CLOSING_HOUR: int = 23
 @onready var player: CharacterBody2D = $Player
 @onready var map_sprite: Sprite2D = $Map
 @onready var walls: MAP_COLLISION = get_node_or_null("Walls")
+
+## Everyone this area spawned, in the order they were made.
+var npcs: Array[CharacterBody2D] = []
 
 ## The area name banner. Made on the first show rather than in _ready: every
 ## controller overrides _ready, so a base _ready here would not run for them.
@@ -92,6 +96,37 @@ func add_light(map_pos: Vector2, radius: float, off_hour: int) -> PointLight2D:
 	light.off_hour = off_hour
 	add_child(light)
 	return light
+
+## A character's name, art and stats travel together; the presence of an "enemy"
+## block is also what makes them fight once the conversation ends. Without one
+## (Takeda) the NPC only talks. Returns the NPC so a controller can keep him.
+func spawn_npc(pos: Vector2, npc_title: String, conversation: Array, look: Dictionary) -> CharacterBody2D:
+	# Untyped: the NPC's own properties live on its script, not on CharacterBody2D.
+	var npc = NPC_SCENE.instantiate()
+	npc.position = pos
+	npc.npc_name = npc_title
+	npc.conversation.assign(conversation)
+	npc.sprite = look["body"]
+	npc.portrait = look["portrait"]
+	npc.battle_opponent_data = look.get("enemy", {}).duplicate(true)
+
+	add_child(npc)
+	npcs.append(npc)
+	return npc
+
+## The two faces in a talk box: the hero on the left and `npc` on the right.
+## Portraits are whole chest-up art at its own size, so each side is handed
+## over at 1x and lands on the same baseline.
+func _participants(npc) -> Dictionary:
+	# The face in the box follows the suit he wears, like the sprite in the world.
+	return {
+		"left": _participant(String(Game.player_stats.get("name", "Hero")),
+				Inventory.hero_portrait()),
+		"right": _participant(npc.npc_name, npc.portrait),
+	}
+
+func _participant(name: String, texture: Texture2D) -> Dictionary:
+	return {"name": name, "texture": texture, "crop": texture.get_height(), "scale": 1.0}
 
 ## Float a mission badge in the world at `world_pos`. The badge owns its look
 ## and its menu hiding; the area only turns it on while its objective is open.

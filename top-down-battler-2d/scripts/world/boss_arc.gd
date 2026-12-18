@@ -18,10 +18,10 @@ extends RefCounted
 ##   2. THE SHREDDER (boss_step_shredder) sort the pending forms in the office.
 ##      The last form is the reveal: a STOCK REMOVAL form signed by The Auditor
 ##      and The Boss, with Desk 4 named as the responsible party.
-##   3. THE AUDITOR (boss_step_auditor) the mini boss at the plaza. His talk
-##      admits the two of them took the stock and used Theodore as the pawn.
-##      His stats live in overworld_controller.gd; his win writes the step flag
-##      through `win_flag`.
+##   3. THE AUDITOR (boss_step_auditor) the mini boss in the city street, on
+##      the pavement outside the office. His talk admits the two of them took
+##      the stock and used Theodore as the pawn. His stats live in
+##      city1_controller.gd; his win writes the step flag through `win_flag`.
 ##
 ## With the Auditor beaten, the Boss waits at the plaza for the boss fight.
 ## Winning writes FIGHT_WON_FLAG through the opponent's `win_flag`, and
@@ -93,7 +93,7 @@ const INTRO_LINES: Array = [
 	{"side": "system", "text": "THE BOSS ACCEPTS THE PERFORMANCE REVIEW"},
 ]
 
-## The Auditor's talk at the plaza, before the mini boss fight. He admits the
+## The Auditor's talk in the city, before the mini boss fight. He admits the
 ## theft was a two-man job and that Desk 4 was chosen to take the loss.
 const AUDITOR_LINES: Array = [
 	{"side": "right", "text": "\"The form is company property, Theodore. The Boss would like it back.\""},
@@ -189,7 +189,7 @@ static func note_reply_all() -> bool:
 static func note_shredder() -> bool:
 	return _complete_step(STEP_SHREDDER)
 
-## True while the Auditor is the open step: he waits at the plaza.
+## True while the Auditor is the open step: he waits in the city.
 static func auditor_open() -> bool:
 	return current_step() == STEP_AUDITOR
 
@@ -213,7 +213,7 @@ static func objective_target() -> StringName:
 static func intro_lines() -> Array:
 	return INTRO_LINES.duplicate(true)
 
-## The Auditor's lines at the plaza before the mini boss fight.
+## The Auditor's lines in the city before the mini boss fight.
 static func auditor_lines() -> Array:
 	return AUDITOR_LINES.duplicate(true)
 

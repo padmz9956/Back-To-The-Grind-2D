@@ -93,7 +93,7 @@ static func _bill_mail() -> String:
 	return "\n".join(lines)
 
 ## The boss's letter follows the arc: the theft accusation before it is opened,
-## after that it names the open task (the thread, the forms, then the plaza),
+## after that it names the open task (the thread, the forms, then the city),
 ## and once the fight is over it only says to get back to work on Monday.
 static func _boss_mail() -> String:
 	var lines := PackedStringArray(["Theodore,", ""])
@@ -107,12 +107,12 @@ static func _boss_mail() -> String:
 				BOSS_ARC.STEP_SHREDDER:
 					lines.append("The thread is quiet. Now report to the office and sort the pending forms.")
 				BOSS_ARC.STEP_AUDITOR:
-					lines.append("The forms are sorted. Bring what you found to the plaza in town. Someone there wants a word.")
+					lines.append("The forms are sorted. Bring what you found to the city. Someone there wants a word.")
 				_:
 					lines.append_array(accusation)
 			lines.append("Do not keep me waiting.")
 		BOSS_ARC.State.READY:
-			lines.append("You have the form and the Auditor is off the plaza. I am waiting at the plaza in town.")
+			lines.append("You have the form and the Auditor is beaten. I am waiting at the plaza in town.")
 			lines.append("Do not keep me waiting.")
 		BOSS_ARC.State.DONE:
 			lines.append("The record has been corrected. Get back to your desk on Monday.")

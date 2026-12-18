@@ -2,7 +2,7 @@ extends Node
 
 ## Checks the company boss arc's theft build: the first Friday payday letter,
 ## the phone and computer mail lists, the three ordered lead-up steps (REPLY ALL
-## on the desk computer, THE SHREDDER in the office, THE AUDITOR at the plaza),
+## on the desk computer, THE SHREDDER in the office, THE AUDITOR in the city),
 ## the office ambience bed, the paid shift staying normal work, the real talks
 ## through the dialogue box with real key presses, the boss fight lock after a
 ## win, the arc's one-time reward (XP, a new phrase, an item with an ongoing
@@ -23,6 +23,7 @@ const PC := preload("res://scripts/ui/pc_screen.gd")
 const GRID := preload("res://tools/walk_grid.gd")
 const ENEMY_LOOT := preload("res://scripts/battle/enemy_loot.gd")
 const OVERWORLD := preload("res://scripts/overworld_controller.gd")
+const CITY := preload("res://scripts/city1_controller.gd")
 const SAMURAI := preload("res://scripts/world/samurai_quest.gd")
 const REPLY_ALL := preload("res://scripts/world/reply_all_job.gd")
 const SHREDDER := preload("res://scripts/world/shredder_job.gd")
@@ -176,11 +177,11 @@ func _check_rules() -> void:
 	_want("sorting the forms completes THE SHREDDER", BOSS.note_shredder(), true)
 	_want("two steps are done", BOSS.steps_done(), 2)
 	_want("the Auditor is now the open step", BOSS.current_step(), BOSS.STEP_AUDITOR)
-	_want("and waits at the plaza", BOSS.auditor_open(), true)
+	_want("and waits in the city", BOSS.auditor_open(), true)
 	_want("a second shred changes nothing", BOSS.note_shredder(), false)
 	var letter_3: String = String(RUN.body(boss_letter)).to_lower()
-	_ok("the letter sends him to the plaza",
-		letter_3.contains("bring what you found to the plaza") and letter_3.contains("someone there wants a word"))
+	_ok("the letter sends him to the city",
+		letter_3.contains("bring what you found to the city") and letter_3.contains("someone there wants a word"))
 	_want("the arc is still a mission run", BOSS.state(), BOSS.State.MISSION)
 
 	# Step 3: the Auditor win writes his step flag through the battle's win_flag.
@@ -297,7 +298,7 @@ func _check_texts_and_art() -> void:
 	_want("his moves include Elbow Strike", (stats.get("moves", []) as Array).has("Elbow Strike"), true)
 
 	# The Auditor mini boss: scoped stats, art, win flag and loot.
-	var aud: Dictionary = OVERWORLD.AUDITOR_STATS
+	var aud: Dictionary = CITY.AUDITOR_STATS
 	_want("the Auditor is The Auditor", String(aud.get("name", "")), BOSS.AUDITOR_NAME)
 	_want("he is a level 3 mini boss", int(aud.get("level", 0)), 3)
 	_want("with 90 HP", int(aud.get("max_hp", 0)), 90)
@@ -314,8 +315,8 @@ func _check_texts_and_art() -> void:
 	_want("in Takeda's 195 px layout", aud_texture.get_height() if aud_texture != null else 0, 195)
 	_ok("and it is not the boss's or Takeda's sprite",
 		aud_texture != boss_texture and aud_texture != OVERWORLD.TAKEDA_BOSS_STATS.get("texture"))
-	_want("the town body is his own art", OVERWORLD.AUDITOR_BODY.get_size(), Vector2(16, 56))
-	_want("the talk portrait is the box's size", OVERWORLD.AUDITOR_PORTRAIT.get_size(), Vector2(192, 236))
+	_want("the street body is his own art", CITY.AUDITOR_BODY.get_size(), Vector2(16, 56))
+	_want("the talk portrait is the box's size", CITY.AUDITOR_PORTRAIT.get_size(), Vector2(192, 236))
 	var loot: Dictionary = ENEMY_LOOT.table_for(BOSS.NPC_NAME, 5)
 	_want("the boss pays $60 at least", int(loot.get("min_cents", 0)), 6000)
 	_want("and $90 at most", int(loot.get("max_cents", 0)), 9000)
@@ -726,13 +727,13 @@ func _check_office_and_ambience() -> void:
 	_ok("the reveal names the stolen stock", done_text.contains("OFFICE SUPPLIES + PETTY-CASH BOX"))
 	_ok("the reveal names Desk 4 as responsible",
 		done_text.contains("Responsible party: Desk 4 — Theodore."))
-	_ok("the reveal sends him to the plaza", done_text.to_lower().contains("plaza"))
+	_ok("the reveal sends him to the city", done_text.to_lower().contains("city"))
 	_want("the shred and keep buttons lock after the stack", shredder_screen._shred_button.disabled, true)
 	_want("the keep button locks too", shredder_screen._keep_button.disabled, true)
 	shredder_screen.close()
 	_want("the shredder screen closes back to the office", shredder_screen.visible, false)
 
-# --- The plaza: the Auditor, the Boss and the reward --------------------------
+# --- The city and the plaza: the Auditor, the Boss and the reward -------------
 func _open(path: String) -> Node:
 	get_tree().change_scene_to_file(path)
 	await get_tree().process_frame
@@ -767,67 +768,80 @@ func _to_answers(box: Node, limit: int = 80) -> int:
 	return presses
 
 func _check_town() -> void:
-	# Before any step is done no one from the office is in the town.
+	# Before any step is done no one from the office is in the town or the city.
 	_start_arc()
 	var town: Node = await _open("res://scenes/overworld.tscn")
 	_want("the boss is not in town while the tasks are open", town._boss, null)
-	_want("the Auditor is not in town while the tasks are open", town._auditor, null)
 	_want("the town still has three people", town.npcs.size(), 3)
 	_want("Takeda is still one of them", town._takeda != null, true)
+	var city: Node = await _open("res://scenes/city1.tscn")
+	_want("the Auditor is not in the city while the tasks are open", city._auditor, null)
+	_want("the city still has no people", city.npcs.size(), 0)
 
-	# The Auditor waits once the forms are sorted.
+	# The first mini mission alone does not open the Auditor's step.
+	_start_arc()
+	BOSS.note_reply_all()
+	city = await _open("res://scenes/city1.tscn")
+	_want("the Auditor is not in the city after the thread only", city._auditor, null)
+
+	# Both mini missions done: the Auditor waits in the city.
 	_start_arc()
 	BOSS.note_reply_all()
 	BOSS.note_shredder()
-	town = await _open("res://scenes/overworld.tscn")
-	var auditor: CharacterBody2D = town._auditor
-	_want("the Auditor waits in town while his step is open", auditor != null, true)
-	_want("the boss is not in town yet", town._boss, null)
+	city = await _open("res://scenes/city1.tscn")
+	var auditor: CharacterBody2D = city._auditor
+	_want("the Auditor waits in the city once both missions are done", auditor != null, true)
 	if auditor == null:
 		return
-	_want("the town gains a fourth person", town.npcs.size(), 4)
+	_want("his step is the open one", BOSS.current_step(), BOSS.STEP_AUDITOR)
+	_want("the city gains a person", city.npcs.size(), 1)
 	_want("the Auditor's name", String(auditor.npc_name), BOSS.AUDITOR_NAME)
 	_ok("he has a body and a face", auditor.sprite != null and auditor.portrait != null)
-	_want("the body is his art", auditor.get_node("Sprite").texture, OVERWORLD.AUDITOR_BODY)
-	_want("Takeda still stands in the town", town._takeda != null, true)
-	_want("Takeda's mission is untouched", SAMURAI.state(), SAMURAI.State.NEW)
-	var map: Sprite2D = town.get_node("Map")
+	_want("the body is his art", auditor.get_node("Sprite").texture, CITY.AUDITOR_BODY)
+	_ok("and his step badge points at him", auditor.get_node_or_null("MissionMarker") != null)
+	var map: Sprite2D = city.get_node("Map")
 	var world: Vector2 = map.texture.get_size() * map.scale.x
-	_ok("he stands on open ground", town._can_stand_at(auditor.global_position, world))
+	_ok("he stands on open ground", city._can_stand_at(auditor.global_position, world))
 	var map_pos: Vector2 = auditor.global_position / map.scale.x
-	_ok("at the plaza near the fountain", map_pos.distance_to(OVERWORLD.AUDITOR_SPAWN_MAP) < 1.0)
-	var grid: Dictionary = GRID.grid(world, town.get_node("Walls"))
-	var seen: PackedByteArray = GRID.flood(grid, town.get_node("Player").global_position)
+	_ok("outside the office in the city", map_pos.distance_to(CITY.AUDITOR_SPAWN_MAP) < 1.0)
+	var grid: Dictionary = GRID.grid(world, city.get_node("Walls"))
+	var seen: PackedByteArray = GRID.flood(grid, city.get_node("Player").global_position)
 	var cell: Vector2i = GRID.cell_of(auditor.global_position, grid)
 	_ok("his spot is reachable from the hero",
 		GRID.free_at(grid, cell.x, cell.y) and seen[cell.y * grid.cols + cell.x] == 1)
 
 	# The Auditor's talk is the mini boss fight: his lines play, the fight queues.
-	var box: Node = town.get_node("DialogueBox")
-	await _talk_with_space(town, auditor)
+	var box: Node = city.get_node("DialogueBox")
+	await _talk_with_space(city, auditor)
 	_want("SPACE talks to the Auditor", box.is_displaying, true)
 	_want("his talk is the Auditor scene", box.get("_lines"), BOSS.auditor_lines())
 	_ok("the talk says he wants the form back",
 		_text_of(box.get("_lines")).contains("the boss would like it back"))
-	_want("the mini boss fight is queued behind the lines", String(town.queued_battle.get("name", "")), BOSS.AUDITOR_NAME)
-	_want("the queued fight has 90 HP", int(town.queued_battle.get("max_hp", 0)), 90)
-	_want("and he will not let the hero run", bool(town.queued_battle.get("no_flee", false)), true)
-	_want("and his win writes the arc step", String(town.queued_battle.get("win_flag", "")), BOSS.STEP_FLAGS[2])
+	_want("the mini boss fight is queued behind the lines", String(city.queued_battle.get("name", "")), BOSS.AUDITOR_NAME)
+	_want("the queued fight has 90 HP", int(city.queued_battle.get("max_hp", 0)), 90)
+	_want("and he will not let the hero run", bool(city.queued_battle.get("no_flee", false)), true)
+	_want("and his win writes the arc step", String(city.queued_battle.get("win_flag", "")), BOSS.STEP_FLAGS[2])
 	await _to_answers(box)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_ok("the Auditor fight opens the battle scene",
 		get_tree().current_scene.scene_file_path.ends_with("battle.tscn"))
-	# Losing or walking away leaves him at the plaza: no flag, no Boss.
+	# Losing or walking away leaves him in the city: no flag, no Boss.
+	city = await _open("res://scenes/city1.tscn")
+	_want("the Auditor is still in the city without his win flag", city._auditor != null, true)
 	town = await _open("res://scenes/overworld.tscn")
-	_want("the Auditor is still at the plaza without his win flag", town._auditor != null, true)
-	_want("and the boss still waits", town._boss, null)
+	_want("the town still has no boss", town._boss, null)
+	_want("and stays at three people", town.npcs.size(), 3)
+	_want("Takeda's mission is untouched", SAMURAI.state(), SAMURAI.State.NEW)
 
-	# With the Auditor beaten, the Boss waits at the plaza for the boss fight.
+	# With the Auditor beaten, he leaves the city and the Boss waits at the plaza.
 	_start_arc()
 	BOSS.note_reply_all()
 	BOSS.note_shredder()
 	Game.set_flag(BOSS.STEP_FLAGS[2], true)
+	city = await _open("res://scenes/city1.tscn")
+	_want("the Auditor leaves the city once beaten", city._auditor, null)
+	_want("and the city is empty again", city.npcs.size(), 0)
 	town = await _open("res://scenes/overworld.tscn")
 	# The new town is a new scene: refetch its map, walls and flood fill.
 	map = town.get_node("Map")
@@ -835,8 +849,7 @@ func _check_town() -> void:
 	grid = GRID.grid(world, town.get_node("Walls"))
 	seen = GRID.flood(grid, town.get_node("Player").global_position)
 	_want("the boss waits in town when ready", town._boss != null, true)
-	_want("the Auditor leaves once beaten", town._auditor, null)
-	_want("the town still has four people", town.npcs.size(), 4)
+	_want("the town gains a fourth person", town.npcs.size(), 4)
 	var boss: CharacterBody2D = town._boss
 	if boss == null:
 		return

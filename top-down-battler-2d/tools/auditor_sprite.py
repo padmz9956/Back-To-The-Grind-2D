@@ -4,7 +4,7 @@ Run from the project root:
 
     python3 tools/auditor_sprite.py
 
-WHY A TOOL: The Auditor is the boss arc's mini boss. He stands at the plaza and
+WHY A TOOL: The Auditor is the boss arc's mini boss. He stands on the city street and
 faces Theodore in a conversation, so he needs the same two pieces Takeda and the
 Boss carry: a 56 px outlined world body and a 192x236 chest-up portrait.
 
@@ -12,7 +12,7 @@ The drawing is tools/AuditorNPC.jpg, a Game Boy Advance style anime pixel
 drawing: silver hair, a green eyeshade, a charcoal suit, a red tie and a
 clipboard. The white page is cut away by samurai_sprite.cut_page(), the same cut
 Takeda's art uses. The same drawing feeds tools/auditor_battle.py, so the man at
-the plaza is the man in the fight.
+the city street is the man in the fight.
 """
 from PIL import Image, ImageFilter
 

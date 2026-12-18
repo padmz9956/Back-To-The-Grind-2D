@@ -7,7 +7,7 @@ Run from the project root:
 WHY A TOOL: the Auditor mini boss fight uses Takeda's battle-view layout (the
 front view the street fighters and Takeda carry into a fight, 195 px tall with
 the feet on the bottom edge), with the Auditor's own art. tools/auditor_sprite.py
-owns the drawing, so the man at the plaza is the man in the fight.
+owns the drawing, so the man on the city street is the man in the fight.
 """
 from PIL import Image, ImageFilter
 

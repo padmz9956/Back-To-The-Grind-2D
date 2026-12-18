@@ -225,11 +225,13 @@ minutes. The last form is the reveal: STOCK REMOVAL, authorized by THE AUDITOR
 and approved by THE BOSS, with `Responsible party: Desk 4 — Theodore.` The
 rules are `scripts/world/shredder_job.gd`; the screen is
 `scripts/ui/shredder_screen.gd`.
-  3. **THE AUDITOR** (`boss_step_auditor`): once the forms are sorted, the
-Auditor waits at the plaza. His talk admits the two-man theft and the frame-up;
-the fight queues behind it. He is a level 3 mini boss with 90 HP, attack 12,
-defense 9, speed 8, Punch and Kick, `no_flee`. His win writes the step flag
-through `win_flag`, and the Boss then waits at the plaza.
+  3. **THE AUDITOR** (`boss_step_auditor`): once both mini missions are done,
+the Auditor waits on the city street outside the office. He is not in the city
+before REPLY ALL and THE SHREDDER are complete. His talk admits the two-man
+theft and the frame-up; the fight queues behind it. He is a level 3 mini boss
+with 90 HP, attack 12, defense 9, speed 8, Punch and Kick, `no_flee`. His win
+writes the step flag through `win_flag`, and the Boss then waits at the town
+plaza.
 - **The boss fight:** `BOSS_STATS` in `scripts/overworld_controller.gd` (level
   5, 150 HP, `no_flee`) uses `assets/battle/boss_front.png` in Takeda's 195 px
   battle-view layout. His intro is the form showdown. A win writes
@@ -256,8 +258,9 @@ seen, and Theodore's name is clear. A beaten boss is never fought again.
 drop no item (`scripts/battle/enemy_loot.gd`).
 - The Boss art comes from `tools/BossNPC.jpg` through `tools/boss_sprite.py`
   (town body and talk portrait) and `tools/boss_battle.py` (battle view). The
-  Auditor is drawn from flat shapes by `tools/auditor_sprite.py` (town body and
-  portrait) and `tools/auditor_battle.py` (battle view).
+  Auditor's art comes from `tools/AuditorNPC.jpg` through
+  `tools/auditor_sprite.py` (street body and portrait) and
+  `tools/auditor_battle.py` (battle view).
 
 ## Sound
 

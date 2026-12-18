@@ -113,33 +113,6 @@ const BOSS_STATS := {
 	"win_flag": "boss_fight_won",
 }
 
-# --- The Auditor, the boss arc's mini boss ---
-const AUDITOR_BODY := preload("res://assets/sprites/auditor_overworld.png")
-const AUDITOR_PORTRAIT := preload("res://assets/sprites/auditor_portrait.png")
-# The Auditor waits at the plaza while his step is open: a co-conspirator sent
-# to take the stock-removal form back. His real lines come from BOSS_ARC.
-const AUDITOR_LOOK := {"body": AUDITOR_BODY, "portrait": AUDITOR_PORTRAIT}
-const AUDITOR_TALK := [
-	{"side": "right", "text": "\"The form is company property, Theodore.\""},
-]
-
-# The Auditor's mini boss fight: level 3, 90 HP, Punch and Kick, no way out
-# (no_flee). His win writes `boss_step_auditor` through `win_flag`, which is
-# the arc's third step; that makes the Boss show up at the plaza.
-const AUDITOR_STATS := {
-	"name": "The Auditor",
-	"level": 3,
-	"max_hp": 90,
-	"current_hp": 90,
-	"attack": 12,
-	"defense": 9,
-	"speed": 8,
-	"moves": ["Punch", "Kick"],
-	"texture": preload("res://assets/battle/auditor_front.png"),
-	"no_flee": true,
-	"win_flag": "boss_step_auditor",
-}
-
 const HOODLUM_CONVERSATION := [
 	{"side": "right", "text": "\"Hold it. Past this fountain the streets get ugly.\""},
 	{"side": "left", "text": "\"Ugly is my specialty.\""},
@@ -154,8 +127,6 @@ const BRAWLER_CONVERSATION := [
 	{"side": "right", "text": "\"Hmph! Don't think you've won just yet. I've gotten much stronger!\""},
 	{"side": "left", "text": "\"Then prove it.\""},
 ]
-
-var npcs: Array[CharacterBody2D] = []
 
 # Battle to start once the current conversation finishes
 var queued_battle: Dictionary = {}
@@ -179,8 +150,6 @@ var _quest_state: int = -1
 # The company boss, once his arc has him waiting at the plaza or the fight is
 # over. Null while he is not in the town.
 var _boss: CharacterBody2D = null
-# The Auditor, while his mini boss step is open. Null once he is beaten.
-var _auditor: CharacterBody2D = null
 # Quest badges on the house door and the road to the city, shown while their
 # place is the open boss-arc objective.
 var _house_marker: Node2D = null
@@ -223,9 +192,6 @@ const BRAWLER_SPAWN_MAP := Vector2(640, 660)
 const TAKEDA_SPAWN_MAP := Vector2(660, 420)
 # The boss waits at the plaza by the fountain, on the open paving left of it.
 const BOSS_SPAWN_MAP := Vector2(536, 440)
-# The Auditor waits on the plaza paving east of the fountain, near Takeda's bench
-# and clear of the boss's spot; tools/probe_boss_arc.gd checks it is reachable.
-const AUDITOR_SPAWN_MAP := Vector2(654, 470)
 # The badge by the road out of town floats on the grass just above the exit,
 # clear of the hero's head and on screen before the last step carries him there.
 const CITY_ROAD_MARKER_MAP := Vector2(1172, 722)
@@ -269,11 +235,8 @@ func _ready():
 	# talk after the win.
 	BOSS_ARC.settle()
 	var boss_state: int = BOSS_ARC.state()
-	# The Auditor waits at the plaza while his step is the open one. Beating
+	# The Auditor waits in the city while his step is the open one. Beating
 	# him writes the step flag, the arc moves to READY, and the Boss shows up.
-	if boss_state == BOSS_ARC.State.MISSION and BOSS_ARC.current_step() == BOSS_ARC.STEP_AUDITOR:
-		_auditor = spawn_npc(_map_to_world(AUDITOR_SPAWN_MAP), BOSS_ARC.AUDITOR_NAME,
-				AUDITOR_TALK, AUDITOR_LOOK)
 	if boss_state == BOSS_ARC.State.READY or boss_state == BOSS_ARC.State.DONE:
 		_boss = spawn_npc(_map_to_world(BOSS_SPAWN_MAP), BOSS_ARC.NPC_NAME, BOSS_TALK, BOSS_LOOK)
 	_house_marker = add_mission_marker(
@@ -286,23 +249,6 @@ func _place_night_lights() -> void:
 		add_light(point, LIGHT_RADIUS, DAWN_HOUR)
 	for point in LIT_WINDOWS:
 		add_light(point, WINDOW_RADIUS, CLOSING_HOUR)
-
-# A character's name, art and stats travel together; the presence of an "enemy"
-# block is also what makes them fight once the conversation ends. Without one
-# (Takeda) the NPC only talks. Returns the NPC so a controller can keep him.
-func spawn_npc(pos, name, conversation, look):
-	var npc_scene = load("res://scenes/npc.tscn")
-	var npc = npc_scene.instantiate()
-	npc.position = pos
-	npc.npc_name = name
-	npc.conversation.assign(conversation)
-	npc.sprite = look["body"]
-	npc.portrait = look["portrait"]
-	npc.battle_opponent_data = look.get("enemy", {}).duplicate(true)
-
-	add_child(npc)
-	npcs.append(npc)
-	return npc
 
 func _process(_delta):
 	_sync_mission_marks()
@@ -342,13 +288,11 @@ func _process(_delta):
 		_go_to_city(_map_to_world(CITY_ENTRY_MAP))
 
 ## Put a quest badge over each place or person the open missions point at: the
-## house computer, the office shredder, the Auditor or the Boss, and Takeda's
-## side mission. The road out of town is marked while the office is the target,
-## and the house door while the computer is.
+## house computer, the office shredder, the Boss, and Takeda's side mission.
+## The road out of town is marked while the office is the target, and the house
+## door while the computer is. The Auditor's badge lives in the city scene.
 func _sync_mission_marks() -> void:
 	var boss_target: StringName = BOSS_ARC.objective_target()
-	if _auditor != null:
-		_auditor.set_mission_mark(boss_target == BOSS_ARC.TARGET_AUDITOR)
 	if _boss != null:
 		_boss.set_mission_mark(boss_target == BOSS_ARC.TARGET_BOSS)
 	if _takeda != null:
@@ -366,16 +310,7 @@ func handle_interaction():
 			start_conversation(npc)
 			return
 
-# Portraits are whole chest-up art at its own 192x236, so each side is handed
-# over at 1x and lands on the same baseline.
-func _participant(name, texture) -> Dictionary:
-	return {"name": name, "texture": texture, "crop": texture.get_height(), "scale": 1.0}
-
 func start_conversation(npc):
-	# The Auditor: his talk queues the mini boss fight while his step is open.
-	if npc == _auditor:
-		_talk_auditor(npc)
-		return
 	# The company boss: a READY talk queues the boss fight after its intro
 	# lines; a DONE arc shows the follow-up scene only.
 	if npc == _boss:
@@ -431,26 +366,6 @@ func _talk_boss(npc) -> void:
 	dialogue_box.start_conversation({"participants": _participants(npc), "lines": [
 		{"side": "right", "text": "\"Not today, Theodore. I have a meeting.\""},
 	]})
-
-## The Auditor's talk. While his step is open the mini boss fight is queued
-## before the box opens, so his lines play and the battle follows when they
-## finish. The win flag is written by the battle itself (`boss_step_auditor`).
-func _talk_auditor(npc) -> void:
-	if BOSS_ARC.auditor_open() and Game.can_fight_enemy(npc.opponent_name()):
-		queued_battle = AUDITOR_STATS
-		dialogue_box.start_conversation({"participants": _participants(npc), "lines": BOSS_ARC.auditor_lines()})
-		return
-	dialogue_box.start_conversation({"participants": _participants(npc), "lines": [
-		{"side": "right", "text": "\"The audit is closed, Theodore.\""},
-	]})
-
-func _participants(npc) -> Dictionary:
-	# The face in the box follows the suit he wears, like the sprite in the world.
-	return {
-		"left": _participant(String(Game.player_stats.get("name", "Hero")),
-				Inventory.hero_portrait()),
-		"right": _participant(npc.npc_name, npc.portrait),
-	}
 
 ## The four ways a standoff can go. FIGHT is left out while the enemy is resting
 ## after a beating: an option that cannot work is worse than no option.

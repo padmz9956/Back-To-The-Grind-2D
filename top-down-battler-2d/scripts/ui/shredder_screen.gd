@@ -234,7 +234,7 @@ func _refresh() -> void:
 	if _job.is_done():
 		_progress_label.text = "SORTED %d/%d" % [_job.total(), _job.total()]
 		_form_title.text = "FORMS SORTED"
-		_body_label.text = _job.reveal_text() + "\n\nYou keep the form. Take it to the plaza in town."
+		_body_label.text = _job.reveal_text() + "\n\nYou keep the form. Take it to the city street."
 		_shred_button.disabled = true
 		_keep_button.disabled = true
 		_leave_button.grab_focus.call_deferred()

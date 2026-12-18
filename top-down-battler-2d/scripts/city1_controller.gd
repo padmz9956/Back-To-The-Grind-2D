@@ -5,6 +5,34 @@ extends "res://scripts/map_scene.gd"
 const BOSS_ARC := preload("res://scripts/world/boss_arc.gd")
 const SAMURAI_QUEST := preload("res://scripts/world/samurai_quest.gd")
 
+@onready var dialogue_box = $DialogueBox
+
+# --- The Auditor, the boss arc's mini boss ----------------------------------
+const AUDITOR_BODY := preload("res://assets/sprites/auditor_overworld.png")
+const AUDITOR_PORTRAIT := preload("res://assets/sprites/auditor_portrait.png")
+const AUDITOR_LOOK := {"body": AUDITOR_BODY, "portrait": AUDITOR_PORTRAIT}
+
+# The Auditor's mini boss fight: level 3, 90 HP, Punch and Kick, no way out
+# (no_flee). His win writes `boss_step_auditor` through `win_flag`, which is
+# the arc's third step; that makes the Boss show up at the town plaza.
+const AUDITOR_STATS := {
+	"name": "The Auditor",
+	"level": 3,
+	"max_hp": 90,
+	"current_hp": 90,
+	"attack": 12,
+	"defense": 9,
+	"speed": 8,
+	"moves": ["Punch", "Kick"],
+	"texture": preload("res://assets/battle/auditor_front.png"),
+	"no_flee": true,
+	"win_flag": "boss_step_auditor",
+}
+
+# The Auditor waits on the pavement outside the office door, in map pixels,
+# clear of the doorway so stepping out of the office does not land on him.
+const AUDITOR_SPAWN_MAP := Vector2(930, 310)
+
 # Arrive on the road that comes in from the town's south-east corner. Only used
 # when this scene is opened on its own: normal arrivals take the town's point.
 const ENTRY_MAP := Vector2(24, 340)
@@ -88,12 +116,23 @@ const STOPLIGHT_COLOR := Color(1.0, 0.45, 0.32)
 
 var _office_marker: Node2D = null
 var _blade_marker: Node2D = null
+# Battle to start once the current conversation finishes.
+var queued_battle: Dictionary = {}
+# The Auditor, while his mini boss step is open. Null once he is beaten.
+var _auditor: CharacterBody2D = null
 
 func _ready():
 	Game.set_location("city1")
 	show_area_name("The City")
+	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
 	_enter_map(_map_to_world(ENTRY_MAP))
 	_place_night_lights()
+	# The Auditor waits here only while his step is open: REPLY ALL and
+	# THE SHREDDER are done and he is not beaten yet. His win writes the step
+	# flag, the arc moves to READY, and the Boss shows up at the town plaza.
+	if BOSS_ARC.auditor_open():
+		_auditor = spawn_npc(_map_to_world(AUDITOR_SPAWN_MAP), BOSS_ARC.AUDITOR_NAME,
+				BOSS_ARC.auditor_lines(), AUDITOR_LOOK)
 	var office_door: Rect2 = DOORS.find_key("res://scenes/office.tscn")
 	_office_marker = add_mission_marker(
 			_map_rect_to_world(office_door).get_center() + Vector2(0.0, -64.0))
@@ -102,10 +141,33 @@ func _ready():
 	_sync_mission_marks()
 
 ## The office door carries the badge while THE SHREDDER is open; the blade
-## pickup carries it while Takeda is waiting for it to be found.
+## pickup carries it while Takeda is waiting for it to be found; the Auditor
+## carries it while his step is the open one.
 func _sync_mission_marks() -> void:
-	_office_marker.set_active(BOSS_ARC.objective_target() == BOSS_ARC.TARGET_SHREDDER)
+	var boss_target: StringName = BOSS_ARC.objective_target()
+	if _auditor != null:
+		_auditor.set_mission_mark(boss_target == BOSS_ARC.TARGET_AUDITOR)
+	_office_marker.set_active(boss_target == BOSS_ARC.TARGET_SHREDDER)
 	_blade_marker.set_active(SAMURAI_QUEST.objective_target() == SAMURAI_QUEST.TARGET_BLADE)
+
+func handle_interaction():
+	for npc in npcs:
+		if npc.on_interact(player.global_position, player.get_facing_direction()):
+			_talk_auditor(npc)
+			return
+
+## The Auditor's talk: his lines play, then the mini boss fight follows. He
+## only stands here while his step is open, and his win writes the step flag.
+func _talk_auditor(npc) -> void:
+	queued_battle = AUDITOR_STATS
+	dialogue_box.start_conversation({"participants": _participants(npc), "lines": BOSS_ARC.auditor_lines()})
+
+func _on_dialogue_finished():
+	if queued_battle.is_empty():
+		return
+	var opponent_data: Dictionary = queued_battle
+	queued_battle = {}
+	Game.start_battle(opponent_data)
 
 func _place_night_lights() -> void:
 	for point in STREET_LAMPS:
@@ -132,12 +194,18 @@ const DOORS := {
 
 func _process(_delta):
 	_sync_mission_marks()
+	# Conversation owns the input while it is open.
+	if dialogue_box.is_displaying:
+		return
 	player.handle_input()
 
 	for door in DOORS:
 		if _map_rect_to_world(door).has_point(player.global_position):
 			_enter(DOORS[door])
 			return
+
+	if Input.is_action_just_pressed("interact"):
+		handle_interaction()
 
 	if TOWN_ROAD_EXIT.has_point(player.global_position):
 		set_process(false)
