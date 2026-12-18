@@ -912,7 +912,7 @@ func _test_mart_counter() -> void:
 	# carries on where the day left off, which is the second greeting said.
 	var after_night: String = String((clerk.call("next_greeting", 15) as Array)[0].get("text", ""))
 	print("PROBE clerk: at 23:00 he opens %s, at 15:00 again %s" % [late_line, after_night])
-	if not late_line.contains("register is asleep") or after_night != said[1]:
+	if not late_line.contains("Why am I here") or after_night != said[1]:
 		_fails += 1
 		print("PROBE clerk *** the night set is wrong or ate a day turn ***")
 

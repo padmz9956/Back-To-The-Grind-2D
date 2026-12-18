@@ -38,29 +38,29 @@ const PORTRAIT := preload("res://assets/sprites/shop_owner_portrait.png")
 ## still write its own and say the same thing every time.
 @export var small_talk: Array[Dictionary] = []
 
-## THE GREETING TAKES TURNS. A new run opens on the first set and each
-## conversation moves to the next, so a second visit is not the first visit
-## again; the last set wraps to the first. Nothing here is saved: a load starts
-## at the top, which is what a new run hears.
-##
-## HE HAS NO NAME, and nobody asks. The store is his whole life: he has been
-## Employee of the Month for eleven years because he is the only employee, and
-## "corporate" wants him to smile more. He says the worst things calmly, which
-## is the joke. A line stays under 60 characters: the box's text field is narrow
-## and a long line would run under the answers.
+## THE GREETING TAKES TURNS: each conversation moves to the next set, the last
+## wraps to the first, and nothing is saved. He is a jittery, gloomy shop owner
+## in the spirit of the nervous TV pharmacist: whiny, cheap, quick to overshare,
+## and sure that life, the store and his own face are all a slow slide downhill.
+## Theodore talks like a real person. Keep every line under 60 characters.
 const GREETINGS: Array = [
 	[
-		{"side": "right", "text": "\"Welcome to the %s. Everything is expired or cursed.\""},
-		{"side": "left", "text": "\"Which is cheaper?\""},
-		{"side": "right", "text": "\"The cursed. It is always on sale.\""},
-		{"side": "left", "text": "\"Why?\""},
-		{"side": "right", "text": "\"Because it keeps coming back. Talk, buy, or leave.\""},
+		{"side": "right", "text": "\"Welcome to the %s. I'm sorry in advance.\""},
+		{"side": "left", "text": "\"Sorry for what, man?\""},
+		{"side": "right", "text": "\"The store. The food. The lighting. My face.\""},
+		{"side": "left", "text": "\"Wow. Okay. That's a lot, man.\""},
+		{"side": "right", "text": "\"I'm the owner. Don't ask why. I don't know either.\""},
+		{"side": "right", "text": "\"Everything here's expired or sad. Like me.\""},
+		{"side": "right", "text": "\"So, uh, buy something. Or don't. I get it.\""},
 	],
 	[
-		{"side": "right", "text": "\"You again. Or not you. Everyone looks poor from here.\""},
-		{"side": "left", "text": "\"I bought coffee yesterday.\""},
-		{"side": "right", "text": "\"Then you are the coffee guy. That is your identity now.\""},
-		{"side": "right", "text": "\"Talk, buy, or leave. The coffee is where you left it.\""},
+		{"side": "right", "text": "\"Oh. You're back. I didn't scare you off?\""},
+		{"side": "left", "text": "\"You okay in here, buddy?\""},
+		{"side": "right", "text": "\"No. The register's been weird. I think it hates me.\""},
+		{"side": "left", "text": "\"It's a machine, man. It doesn't hate you.\""},
+		{"side": "right", "text": "\"Then why does it sigh when I touch it?\""},
+		{"side": "left", "text": "\"Man, that's probably just the drawer.\""},
+		{"side": "right", "text": "\"Look, buy something. Or don't. I'm used to it.\""},
 	],
 ]
 
@@ -68,103 +68,117 @@ const GREETINGS: Array = [
 ## the shelves does not use up the hellos.
 const SMALL_TALKS: Array = [
 	[
-		{"side": "left", "text": "\"Do you like this job?\""},
-		{"side": "right", "text": "\"Employee of the Month for eleven years.\""},
-		{"side": "left", "text": "\"That is impressive.\""},
-		{"side": "right", "text": "\"I am the only employee. It is a participation trophy.\""},
+		{"side": "left", "text": "\"Do you even like working here?\""},
+		{"side": "right", "text": "\"No. But I'm the only one who shows up.\""},
+		{"side": "left", "text": "\"Wait, you're the only employee?\""},
+		{"side": "right", "text": "\"Eleven years straight, Employee of the Month.\""},
+		{"side": "left", "text": "\"So... a participation trophy.\""},
+		{"side": "right", "text": "\"It's a plaque with my face on it. I hate it.\""},
 	],
 	[
-		{"side": "right", "text": "\"You look like a man with a bill.\""},
-		{"side": "left", "text": "\"It is due Sunday.\""},
-		{"side": "right", "text": "\"They all are. This town runs on Sundays and regret.\""},
+		{"side": "right", "text": "\"You've got that look. The 'I owe money' look.\""},
+		{"side": "left", "text": "\"Man, don't remind me. It's due Sunday.\""},
+		{"side": "right", "text": "\"Sunday doesn't care. It's coming anyway.\""},
+		{"side": "left", "text": "\"Yeah. I'm trying not to think about it.\""},
+		{"side": "right", "text": "\"I stopped opening my mail. It's so calm now.\""},
+		{"side": "left", "text": "\"That's... not healthy, buddy.\""},
+		{"side": "right", "text": "\"Yeah. Everything's sad if you think too long.\""},
 	],
 	[
-		{"side": "left", "text": "\"I stamp paper for a living.\""},
-		{"side": "right", "text": "\"And I sell food nobody eats. We are basically doctors.\""},
-		{"side": "left", "text": "\"How?\""},
-		{"side": "right", "text": "\"We are not. That is the joke.\""},
+		{"side": "left", "text": "\"I stamp paper all day. That's my whole job.\""},
+		{"side": "right", "text": "\"I sell expired food. We're basically doctors.\""},
+		{"side": "left", "text": "\"How do you figure?\""},
+		{"side": "right", "text": "\"We're not. I just wanted to sound important.\""},
+		{"side": "left", "text": "\"That's the saddest thing I've heard today.\""},
+		{"side": "right", "text": "\"You should hear me after closing.\""},
 	],
 	[
-		{"side": "right", "text": "\"The briefcase holds more now.\""},
-		{"side": "left", "text": "\"It is the same briefcase.\""},
-		{"side": "right", "text": "\"It is a bigger briefcase. Read the label. It says bigger.\""},
+		{"side": "right", "text": "\"You know what you need? A bigger briefcase.\""},
+		{"side": "left", "text": "\"I already have a briefcase, man.\""},
+		{"side": "right", "text": "\"Not like this one. It's got a label. Look.\""},
+		{"side": "left", "text": "\"What does the label say?\""},
+		{"side": "right", "text": "\"It says bigger. That's it. That's the whole plan.\""},
+		{"side": "left", "text": "\"That's the worst sales pitch I've ever heard.\""},
 	],
 	[
-		{"side": "right", "text": "\"Corporate wants me to smile more.\""},
-		{"side": "left", "text": "\"And?\""},
-		{"side": "right", "text": "\"I smiled once. In 2019. It scared a child.\""},
+		{"side": "right", "text": "\"Corporate called. They want me to smile more.\""},
+		{"side": "left", "text": "\"What did you tell them?\""},
+		{"side": "right", "text": "\"I smiled once. In 2019. A kid started crying.\""},
+		{"side": "left", "text": "\"You're joking, right?\""},
+		{"side": "right", "text": "\"I don't laugh anymore. It hurts my face.\""},
+		{"side": "left", "text": "\"Okay, that's bleak even for you.\""},
 	],
 	[
-		{"side": "left", "text": "\"What is in the tupperware?\""},
-		{"side": "right", "text": "\"Food. Legally.\""},
-		{"side": "left", "text": "\"What does legally mean?\""},
-		{"side": "right", "text": "\"It means do not ask me again.\""},
+		{"side": "left", "text": "\"Okay, seriously, what's in the tupperware?\""},
+		{"side": "right", "text": "\"Food. Legally it's food. Don't sniff it too hard.\""},
+		{"side": "left", "text": "\"That is not helping, man.\""},
+		{"side": "right", "text": "\"I've eaten it for years. I'm still standing. Barely.\""},
+		{"side": "left", "text": "\"I'll just grab the cereal.\""},
+		{"side": "right", "text": "\"Smart. The cereal's from this year. I think.\""},
 	],
 ]
 
-## AFTER DARK he stops taking turns. One late set covers every late visit, said
-## while the clock is in its night stretch (21:00 to 04:59): at that hour the
-## joke is not which greeting comes next, it is that he is still here.
+## AFTER DARK he stops taking turns: every late visit gets this set, from 21:00
+## to 04:59.
 const NIGHT_GREETING: Array = [
-	{"side": "right", "text": "\"It is late. The register is asleep. The door is a liar.\""},
-	{"side": "left", "text": "\"It let me in.\""},
-	{"side": "right", "text": "\"It lets everyone in. That is why we lose money.\""},
-	{"side": "right", "text": "\"Talk, buy, or leave. Quietly.\""},
+	{"side": "right", "text": "\"It's late. Why are you here? Why am I here?\""},
+	{"side": "left", "text": "\"I just need something to eat, man.\""},
+	{"side": "right", "text": "\"Nobody comes in this late. Not even my family.\""},
+	{"side": "left", "text": "\"Wait, you have a family?\""},
+	{"side": "right", "text": "\"On paper. They call on Sundays. Sometimes.\""},
+	{"side": "left", "text": "\"Man, that's... really sad.\""},
+	{"side": "right", "text": "\"Grab your food. Go home. I live here now.\""},
 ]
 
 ## WHAT THE COUNTER SOLD HIM, in the clerk's own voice, keyed by the item's id.
-## The counter asks for the line, so a new shop's keeper brings its own and this
-## file never learns what a thing costs. An item with no line is sold without a
-## comment, which is what he would want.
+## An item with no line is sold without a comment, which is what he would want.
 const BUY_LINES: Dictionary = {
-	&"lukewarm_coffee": "\"It is lukewarm on purpose. Drink fast and go.\"",
-	&"off_brand_cola": "\"It tastes like a lawsuit. Cheaper, though.\"",
-	&"tap_water": "\"Water in a bottle. Bold business model.\"",
-	&"sports_drink": "\"You are wearing a tie. It still counts as sport.\"",
-	&"mints": "\"For the meeting you are about to ruin.\"",
-	&"stale_donut": "\"That one has been here longer than I have.\"",
-	&"day_old_pastry": "\"Yesterday's. The sign says fresh. The sign lies.\"",
-	&"cold_pizza": "\"Breakfast, lunch and dinner. All of them wrong.\"",
-	&"dry_cereal": "\"Milk is an extra purchase. I do not make the rules.\"",
-	&"instant_noodles": "\"Boiling water is your problem, not mine.\"",
-	&"tupperware": "\"It holds food. Legally. Wash it first.\"",
-	&"energy_drink": "\"That will not help. Nothing will.\"",
-	&"umbrella": "\"It will rain. It always rains here.\"",
-	&"bigger_briefcase": "\"Now you can carry more of nothing.\"",
-	&"evening_suit": "\"Sharp. For the funeral of your free time.\"",
-	&"vacation_outfit": "\"You will never wear it. I will.\"",
-	&"rolled_newspaper": "\"Today's news. Rolled tight. Section B hurts.\"",
-	&"wooden_bat": "\"Sports aisle. No ball included. No refunds either.\"",
-	&"sledgehammer": "\"For when the printer will not cooperate.\"",
-	&"water_balloon": "\"For throwing at people. Or walls. No refunds.\"",
-	&"smoke_bomb": "\"Do not light it in here. I mean it.\"",
+	&"lukewarm_coffee": "\"It's lukewarm on purpose. Keeps you humble.\"",
+	&"off_brand_cola": "\"Tastes like a lawsuit. Cheap, though. Like me.\"",
+	&"tap_water": "\"It's tap water in a bottle. I'm a genius.\"",
+	&"sports_drink": "\"Sports drink. For all the sports you don't play.\"",
+	&"energy_drink": "\"That won't help. Nothing does. Still, drink up.\"",
+	&"mints": "\"Mints. For the meeting you'll ruin anyway.\"",
+	&"stale_donut": "\"That donut's been here longer than I have.\"",
+	&"day_old_pastry": "\"It's from yesterday. The sign says fresh. It lies.\"",
+	&"cold_pizza": "\"Cold pizza. Works for every meal. That's the problem.\"",
+	&"dry_cereal": "\"Milk's extra. I don't make the rules. I wish I did.\"",
+	&"instant_noodles": "\"Boiling water's on you. I only sell the noodles.\"",
+	&"tupperware": "\"It holds food. Mostly. Wash it twice.\"",
+	&"umbrella": "\"It'll rain. It always rains. You'll see.\"",
+	&"bigger_briefcase": "\"Now you can carry more of nothing. Like me.\"",
+	&"evening_suit": "\"Sharp. Great for the funeral of your free time.\"",
+	&"vacation_outfit": "\"You'll never wear it. I won't either. Take it.\"",
+	&"rolled_newspaper": "\"Today's news. Rolled tight. It's a weapon now.\"",
+	&"wooden_bat": "\"Sports aisle. No ball. Not for sports. Trust me.\"",
+	&"sledgehammer": "\"For when the printer won't cooperate. I get it.\"",
+	&"water_balloon": "\"Throw it at someone. Or a wall. No refunds.\"",
+	&"smoke_bomb": "\"Please don't light it in here. I'm begging you.\"",
 }
 
-## WHAT THE COUNTER BOUGHT BACK from him, in the same voice and keyed the same
-## way. The counter asks for it the moment the hero sells, so the joke lands
-## while the money is still moving.
+## WHAT THE COUNTER BOUGHT BACK from him, keyed the same way.
 const SELL_LINES: Dictionary = {
-	&"lukewarm_coffee": "\"You are selling me my own coffee. Bold.\"",
-	&"off_brand_cola": "\"Half a bottle. Half a price.\"",
-	&"tap_water": "\"You are selling water. Back to me.\"",
-	&"sports_drink": "\"You drank half of it. I noticed.\"",
-	&"mints": "\"A tin with three mints in it. Fine.\"",
-	&"stale_donut": "\"That came from here. It is coming back.\"",
-	&"day_old_pastry": "\"Now it is two days old. The price goes down.\"",
-	&"cold_pizza": "\"I will not ask where it was.\"",
-	&"dry_cereal": "\"Half a box. The other half is your problem.\"",
-	&"instant_noodles": "\"It came with a fork. Where is the fork?\"",
-	&"tupperware": "\"The container is worth more than what was in it.\"",
-	&"energy_drink": "\"Already finished? Of course it is.\"",
-	&"umbrella": "\"Broken. I will fix it. I will not.\"",
+	&"lukewarm_coffee": "\"You're selling me my own coffee. Bold. Really.\"",
+	&"off_brand_cola": "\"Half a bottle. I'll sell it as new. I have before.\"",
+	&"tap_water": "\"Selling me water. That's my whole business model.\"",
+	&"sports_drink": "\"Half gone. I'll water it down. Nobody notices.\"",
+	&"energy_drink": "\"Already empty? Yeah. That tracks. That's fine.\"",
+	&"mints": "\"Three mints left. The rest is evidence.\"",
+	&"stale_donut": "\"That came from here. Now it's coming back. Great.\"",
+	&"day_old_pastry": "\"Two days old now. Finally ripe. I'll take it.\"",
+	&"cold_pizza": "\"I won't ask where it's been. I don't want to know.\"",
+	&"dry_cereal": "\"Half a box. The other half is your business now.\"",
+	&"instant_noodles": "\"It had a fork. Where's the fork? Never mind.\"",
+	&"tupperware": "\"Container's worth more than what was in it.\"",
+	&"umbrella": "\"Broken. I could fix it. I'm not going to.\"",
 	&"bigger_briefcase": "\"Selling the bigger briefcase? In this economy?\"",
-	&"evening_suit": "\"Clean. Almost. I will say clean.\"",
-	&"vacation_outfit": "\"You never wore it. I can tell.\"",
-	&"rolled_newspaper": "\"That is yesterday's news now. Literally.\"",
-	&"wooden_bat": "\"You hit something with it. I can tell.\"",
-	&"sledgehammer": "\"The deposit is gone. So is my patience.\"",
-	&"water_balloon": "\"It is still wet. I am not touching it.\"",
-	&"smoke_bomb": "\"You did not light it in here. Good.\"",
+	&"evening_suit": "\"Clean. Almost. I'll call it clean. I'm tired.\"",
+	&"vacation_outfit": "\"You never wore it. I can tell. I'm so sorry.\"",
+	&"rolled_newspaper": "\"You did the crossword. In pen. Bold.\"",
+	&"wooden_bat": "\"You hit something with this. I don't blame you.\"",
+	&"sledgehammer": "\"The deposit's gone. So is my patience. And my will.\"",
+	&"water_balloon": "\"It's still wet. I'm not touching it. Gross.\"",
+	&"smoke_bomb": "\"You didn't light it in here. Thank you. Really.\"",
 }
 
 ## His line for a bought item, or "" when he has nothing to add.

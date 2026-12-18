@@ -11,8 +11,11 @@ const ENTRY_MAP := Vector2(24, 340)
 
 # Walking back over the west end of that road returns to the town. 21 px wide
 # because the last step lands exactly on x = 20 and Rect2.has_point() stops
-# short of its far edge; the height covers the road, not the fenced ground.
-const TOWN_ROAD_EXIT := Rect2(0, 800, 21, 100)
+# short of its far edge. The height covers the whole open mouth of the road
+# (y 738..1026: top pavement, both lanes and bottom pavement). Before, the band
+# was y 800..900 only, so a hero who walked out on the pavement wedged on the
+# invisible map edge.
+const TOWN_ROAD_EXIT := Rect2(0, 738, 21, 288)
 
 # One 40 px step in from the town's edge, so arriving does not re-trigger the exit.
 const TOWN_RETURN_POINT := Vector2(2940, 1930)

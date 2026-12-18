@@ -721,7 +721,11 @@ func transition_to_battle(opponent_data):
 # The painted road leaves the map at y 752..795 (2.5x -> 1880..1988 world) and
 # the last step the player can take sits on the map's right edge. 21 px wide
 # because Rect2.has_point() stops short of its far edge, and x = 2980 is on it.
-const CITY_ROAD_EXIT := Rect2(2980, 1880, 21, 120)
+# The height covers the whole open mouth at the right edge: the grass above and
+# below the road too (y 1708..2111, from the tree line above to the tree line
+# below). Before, the band was y 1880..2000 only, so walking out on the grass
+# beside the road wedged on the invisible map edge.
+const CITY_ROAD_EXIT := Rect2(2980, 1708, 21, 403)
 const CITY_ENTRY_MAP := Vector2(24, 340)
 
 # --- The MART, building 2 on the north row ----------------------------------
