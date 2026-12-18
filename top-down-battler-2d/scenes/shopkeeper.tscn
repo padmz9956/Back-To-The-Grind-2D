@@ -9,8 +9,8 @@ size = Vector2(24, 24)
 script = ExtResource("1_shop")
 
 [node name="Sprite" type="Sprite2D" parent="."]
-offset = Vector2(0, -32)
-scale = Vector2(0.96, 0.96)
+offset = Vector2(0, -28)
+scale = Vector2(1.1, 1.1)
 
 [node name="CollisionShape" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_shop")

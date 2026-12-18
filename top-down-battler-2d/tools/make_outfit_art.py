@@ -29,8 +29,8 @@ ASSETS = Path("assets/sprites/outfits")
 STILL_HEIGHT = 56
 ## Today's conversation portrait, which the dialogue box draws at its own size.
 PORTRAIT = (192, 236)
-## Today's battle back view is 200 px tall, drawn with the feet on the floor.
-BATTLE_HEIGHT = 200
+## Battle art is 195 px tall, like every enemy, drawn with the feet on the floor.
+BATTLE_HEIGHT = 195
 ## Below this the pixels are the faint marks an upload carries, not the figure.
 ALPHA_FLOOR = 40
 

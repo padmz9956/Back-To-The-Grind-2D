@@ -14,14 +14,14 @@ const OPTIONS := preload("res://scripts/world/interaction_options.gd")
 ## THE COUNTER stands between the owner and the customer, so the reach is longer
 ## than a street NPC's 48 px: 90 world px is about one counter's depth.
 
-# Both come from the one uploaded drawing: the body is it cut to 36x64 by
+# Both come from the one uploaded drawing: the body is cut to 32x56 by
 # tools/shop_owner_sprite.py, so the keeper at the counter is the same person as
 # the face in the dialogue box.
 #
-# THE BODY IS DRAWN AT THE HERO'S HEIGHT, not the NPC scene's 1.3. The art is
-# 64 px against the hero's 56, so 0.96 draws it at 61 px to the hero's 62. At
-# 1.3 the clerk drew 83 px to the hero's 62. The Sprite node's offset
-# (-32) puts his feet on the node, the same floor line as the hero's.
+# THE BODY IS DRAWN AT THE HERO'S HEIGHT: the art is 56 px like the hero's
+# still and the town NPCs, so 1.1 draws it at 62 px, the same on-screen height.
+# The Sprite node's offset (-28) puts his feet on the node, the same floor line
+# as the town NPCs'.
 const BODY := preload("res://assets/sprites/shop_owner_overworld.png")
 const PORTRAIT := preload("res://assets/sprites/shop_owner_portrait.png")
 
